@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -86,6 +87,11 @@ public class AnthologyController extends FormSupport {
     @PostMapping("/anthologies/{code}/contributors")
     public String join(@PathVariable String code, @ModelAttribute("joinForm") Forms.Join form,
                        HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect) {
+        // 이미 들어와 있는 브라우저가 또 참여하면 새 사람이 생기고 지금 출입증이 덮인다. 그대로 돌려보낸다
+        if (currentContributor(anthologyService.get(code), request).isPresent()) {
+            redirect.addFlashAttribute("notice", "이미 이 문집에 들어와 있어요.");
+            return "redirect:/anthologies/" + code;
+        }
         return attempt(redirect, "/anthologies/" + code, "joinForm", form, () -> {
             Admission admission = anthologyService.join(code, form.getNickname(), form.getRealName());
             cookies.write(request, response, code, admission.token());
@@ -329,10 +335,45 @@ public class AnthologyController extends FormSupport {
 
     /** 개인 링크로 다른 기기에서 이어 하기. 쿠키를 다시 심고 문집으로 보낸다. */
     /** 개인 링크. {@code ?to=pet}이면 데스크톱 펫 화면으로 보낸다(펫 앱이 이 링크로 연결한다). */
+    /**
+     * 이 브라우저가 이미 같은 문집에 다른 사람으로 들어와 있으면 바로 바꾸지 않고 묻는다. 남이 보낸 개인 링크를
+     * 눌렀다가 내 출입증이 덮이면 되찾을 길이 없다(특히 엮은이). 데스크톱 펫은 화면을 띄울 수 없어 붙인 링크를 따른다.
+     */
     @GetMapping("/me/{token}")
     public String resume(@PathVariable String token, @RequestParam(required = false) String to,
-                         HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect) {
+                         HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect,
+                         Model model) {
         Anthology anthology = anthologyService.getByToken(token);
+        Optional<Contributor> current = currentContributor(anthology, request);
+        if (current.isPresent() && !current.get().token().equals(token) && !fromDesktopPet(request)) {
+            model.addAttribute("a", anthology);
+            model.addAttribute("me", current.get());
+            model.addAttribute("other", AnthologyService.requireContributor(anthology, token));
+            model.addAttribute("myLink", absolute("/me/" + current.get().token()));
+            model.addAttribute("to", to);
+            return "anthologies/switch";
+        }
+        return enter(anthology, token, to, request, response, redirect);
+    }
+
+    /** 바꾸겠다고 답했다. 다른 사이트에서 보낸 POST는 {@link CrossSiteGuard}가 막는다. */
+    @PostMapping("/me/{token}")
+    public String switchTo(@PathVariable String token, @RequestParam(required = false) String to,
+                           HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirect) {
+        return enter(anthologyService.getByToken(token), token, to, request, response, redirect);
+    }
+
+    private Optional<Contributor> currentContributor(Anthology anthology, HttpServletRequest request) {
+        return Optional.ofNullable(cookies.read(request, anthology.code())).flatMap(anthology::findByToken);
+    }
+
+    private static boolean fromDesktopPet(HttpServletRequest request) {
+        String agent = request.getHeader(HttpHeaders.USER_AGENT);
+        return agent != null && agent.contains("Electron/");
+    }
+
+    private String enter(Anthology anthology, String token, String to, HttpServletRequest request,
+                         HttpServletResponse response, RedirectAttributes redirect) {
         cookies.write(request, response, anthology.code(), token);
         if ("pet".equals(to)) {
             return "redirect:/pet?focus=" + anthology.code();

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('다른 사람의 개인 링크')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<main class="section">
+  <div class="narrow">
+    <div class="section-head">
+      <h1 class="section-title">다른 사람의 개인 링크예요</h1>
+      <span class="rule"></span>
+      <p class="lead">이 브라우저는 <b th:text="${me.nickname()}">레오</b>님으로 <b th:text="${a.title()}">문집</b>에 들어와 있어요</p>
+    </div>
+
+    <div class="paper tape">
+      <p>방금 연 링크는 <b th:text="${other.nickname()}">감자</b>님의 개인 링크예요.
+        바꾸면 이 브라우저는 <b th:text="${other.nickname()}">감자</b>님이 되고,
+        <b th:text="${me.nickname()}">레오</b>님으로 돌아오려면 아래 개인 링크가 있어야 해요.</p>
+      <p th:if="${me.isEditor()}"><b>엮은이의 개인 링크는 다시 만들 수 없어요.</b> 잃어버리면 마감과 책 만들기를 할 수 없어요.</p>
+      <div class="copy-line">
+        <input id="my-link" type="text" th:value="${myLink}" readonly aria-label="지금 내 개인 링크">
+        <button class="btn small" type="button" data-copy="my-link">복사</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
+      <a class="btn" th:href="@{/anthologies/{code}(code=${a.code()})}" th:text="${me.nickname()} + '님으로 그대로 있기'">레오님으로 그대로 있기</a>
+      <form method="post" th:action="@{/me/{t}(t=${other.token()})}">
+        <input type="hidden" name="to" th:if="${to != null}" th:value="${to}">
+        <button class="btn ghost" type="submit" th:text="${other.nickname()} + '님으로 바꾸기'">감자님으로 바꾸기</button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

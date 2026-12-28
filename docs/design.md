@@ -56,6 +56,10 @@
 
 - 문집별 쿠키 `ab_{code}`에 180일. HttpOnly, SameSite=Lax(다른 사이트 POST엔 안 실림).
 - 다른 기기에서는 개인 링크 `/me/{token}`으로 이어 쓴다.
+- 출입증은 밖에서 지우거나 바꿔치기할 수 없어야 한다. 쿠키가 없어도 되는 요청이 응답의 `Set-Cookie`로 출입증을 건드릴 수 있기 때문이다.
+  - 다른 사이트에서 보낸 POST는 받지 않는다(`CrossSiteGuard`. `Sec-Fetch-Site`, 없으면 `Origin`으로 가린다).
+  - 이미 다른 사람으로 들어와 있는 브라우저가 개인 링크를 열면 바로 바꾸지 않고 묻는다. 화면을 띄울 수 없는 데스크톱 펫은 붙인 링크를 따른다.
+  - 이미 들어와 있는 브라우저의 참여 요청은 새 사람을 만들지 않는다. 펫에서 빼기는 그 출입증을 들고 온 요청일 때만 지운다.
 - 페이지에 `referrer: same-origin`을 걸어 토큰 URL이 밖으로 새지 않게 한다.
 
 ## 4. 스키마 (H2 / PostgreSQL 호환)
@@ -133,6 +137,7 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | GET | `/anthologies/{code}/book.epub` | EPUB 다운로드 (참여자만) |
 | GET | `/anthologies/{code}/about` | 공개 소개 페이지 (마감 후, 목차만) |
 | GET | `/me/{token}` | 개인 링크로 이어 쓰기 (`to=pet` 펫 화면, `to=library` 꼬깃 서고) |
+| POST | `/me/{token}` | 다른 사람으로 들어와 있던 브라우저가 이 링크의 사람으로 바꾸기 |
 | GET | `/anthologies/{code}/library` | 꼬깃 서고 (참여자만). 실시간은 `/room/stream?library=true` |
 | POST | `/anthologies/{code}/library/spot` | 서고 안 자리·상태 `x,y,seat,status,place,level,pose` (저장 안 함, 자리가 찼으면 409) |
 | POST | `/anthologies/{code}/library/act` | 서고 몸짓 `act=bow·stretch·flip` (저장 안 함) |
