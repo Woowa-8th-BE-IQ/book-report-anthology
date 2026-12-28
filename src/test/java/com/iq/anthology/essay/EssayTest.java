@@ -91,4 +91,21 @@ class EssayTest {
         essay.changeInclusion(10L, false);
         assertThat(essay.includedInBook()).isFalse();
     }
+
+    @Test
+    void 내가_본_뒤에_다른_화면이_고쳤는지_가려낸다() {
+        Essay essay = Essay.start(1L, 10L, NOW);
+        essay.revise("제목", null, "노트북에서 쓴 글", NOW.plusMinutes(10));
+        essay.editedBy("laptop");
+
+        // 휴대폰 화면은 10분 전 것까지만 봤다. 그 뒤에 노트북이 고쳤다
+        assertThat(essay.changedElsewhereSince(NOW, "phone")).isTrue();
+        // 같은 화면이 연달아 보낸 저장은, 본 시각이 옛것이어도 다른 화면이 고친 것이 아니다
+        assertThat(essay.changedElsewhereSince(NOW, "laptop")).isFalse();
+        // 최신 저장을 본 화면은 누구든 고칠 수 있다
+        assertThat(essay.changedElsewhereSince(NOW.plusMinutes(10), "phone")).isFalse();
+        // 표를 남기지 않은 저장(예전 화면) 뒤에는 어느 화면이든 옛것을 보고 있으면 충돌이다
+        essay.editedBy(null);
+        assertThat(essay.changedElsewhereSince(NOW, "laptop")).isTrue();
+    }
 }

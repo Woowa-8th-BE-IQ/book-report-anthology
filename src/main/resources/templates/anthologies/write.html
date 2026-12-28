@@ -30,6 +30,17 @@
       </div>
     </div>
 
+    <!-- 다른 기기나 탭에서 이 글을 더 최근에 고쳤을 때: 덮어쓰지 않고 묻는다 -->
+    <div class="paper restore-banner" id="conflict" hidden role="alert">
+      <span class="hand">다른 곳에서 더 최근에 고친 글이 있어요</span>
+      <p>다른 기기나 탭에서 이 글을 고친 뒤라, 이 화면의 글은 아직 저장하지 않았어요. 어느 쪽을 남길까요?
+        그쪽 글을 보러 가도 이 화면의 글은 이 기기에 남아서 다시 불러올 수 있어요.</p>
+      <div class="row">
+        <button class="btn small" type="button" data-conflict="theirs">그쪽 글 보기</button>
+        <button class="btn small ghost" type="button" data-conflict="mine">이 화면의 글로 덮어쓰기</button>
+      </div>
+    </div>
+
     <form class="paper tape editor" id="essay-form" data-typing-sound method="post"
           th:action="@{/anthologies/{code}/essay(code=${anthology.code()})}"
           th:object="${essayForm}" data-once data-guard
@@ -40,6 +51,9 @@
                    data-byline=${me.byline()},
                    data-citation=${anthology.citation()},
                    data-body-min=${limits.bodyMin()}">
+      <!-- 이 화면이 아는 저장 시각과 이 화면의 표. 다른 기기나 탭이 더 최근에 고친 글을 덮어쓰지 않게 함께 보낸다 -->
+      <input type="hidden" name="base" th:value="${savedAtMillis}">
+      <input type="hidden" name="editor" th:value="${editorId}">
       <div class="editor-top">
         <p class="card-byline" style="margin:0;font-size:13px;color:var(--muted)" th:text="${me.byline()}">닉네임(실명)</p>
         <button type="button" class="sound-toggle" id="typing-sound" data-typing-sound-toggle aria-pressed="false" hidden

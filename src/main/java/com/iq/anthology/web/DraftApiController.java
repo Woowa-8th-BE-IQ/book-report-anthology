@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -33,16 +34,26 @@ public class DraftApiController {
     @PostMapping("/anthologies/{code}/essay/autosave")
     public ResponseEntity<Map<String, Object>> autosave(@PathVariable String code,
                                                         @ModelAttribute Forms.WriteEssay form,
+                                                        @RequestParam(required = false) Long base,
+                                                        @RequestParam(required = false) String editor,
                                                         HttpServletRequest request) {
         try {
             Essay essay = essayService.save(code, cookies.read(request, code), form.getTitle(), form.getQuote(),
-                    form.getBody(), false);
+                    form.getBody(), false, EssayService.Screen.of(base, editor));
             return ResponseEntity.ok(Map.of(
                     "saved", true,
                     "savedAt", essay.updatedAt().format(TIME),
-                    "savedAtMillis", AnthologyController.epochMillis(essay.updatedAt()),
+                    "savedAtMillis", essayService.savedAtMillis(essay),
                     "submitted", essay.isSubmitted(),
                     "length", essay.bodyLength()));
+        } catch (EssayService.ChangedElsewhere e) {
+            // 다른 기기나 탭이 더 최근에 고쳤다. 덮어쓰지 않고, 지금 서버에 있는 글의 저장 시각을 알려 준다
+            return ResponseEntity.status(e.type().status()).body(Map.of(
+                    "saved", false,
+                    "conflict", true,
+                    "message", e.getMessage(),
+                    "savedAt", e.savedAt().format(TIME),
+                    "savedAtMillis", e.savedAtMillis()));
         } catch (DomainException e) {
             return ResponseEntity.status(e.type().status()).body(Map.of(
                     "saved", false,

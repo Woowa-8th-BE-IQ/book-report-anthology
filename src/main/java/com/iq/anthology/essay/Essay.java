@@ -33,6 +33,8 @@ public class Essay {
     private Integer bookOrder;
     /** 공개 소개 페이지에 맛보기로 보여도 된다는 쓴 사람의 동의. */
     private boolean publicSample;
+    /** 마지막으로 고친 화면의 표(쓰기 화면을 열 때마다 새로 받는다). 다른 화면의 낡은 저장을 가려낼 때 쓴다. */
+    private String editedBy;
 
     public Essay(Long id, Long anthologyId, Long contributorId, String title, String quote, String body,
                  EssayStatus status, boolean includedInBook, LocalDateTime createdAt, LocalDateTime updatedAt,
@@ -44,8 +46,16 @@ public class Essay {
     public Essay(Long id, Long anthologyId, Long contributorId, String title, String quote, String body,
                  EssayStatus status, boolean includedInBook, LocalDateTime createdAt, LocalDateTime updatedAt,
                  LocalDateTime submittedAt, Integer bookOrder, boolean publicSample) {
+        this(id, anthologyId, contributorId, title, quote, body, status, includedInBook, createdAt, updatedAt,
+                submittedAt, bookOrder, publicSample, null);
+    }
+
+    public Essay(Long id, Long anthologyId, Long contributorId, String title, String quote, String body,
+                 EssayStatus status, boolean includedInBook, LocalDateTime createdAt, LocalDateTime updatedAt,
+                 LocalDateTime submittedAt, Integer bookOrder, boolean publicSample, String editedBy) {
         this.bookOrder = bookOrder;
         this.publicSample = publicSample;
+        this.editedBy = editedBy;
         this.id = id;
         this.anthologyId = Objects.requireNonNull(anthologyId);
         this.contributorId = Objects.requireNonNull(contributorId);
@@ -76,6 +86,27 @@ public class Essay {
         this.quote = newQuote;
         this.body = newBody;
         this.updatedAt = now;
+    }
+
+    /**
+     * 이 화면이 마지막으로 본 뒤에 다른 화면이 글을 고쳤는가. 오래 열어 둔 탭이나 다른 기기의 저장이
+     * 더 새로운 글을 통째로 덮어쓰지 않게 가려낸다.
+     *
+     * @param seenAt 이 화면이 알고 있는 저장 시각
+     * @param editor 이 화면의 표. 마지막으로 고친 화면이 이 화면이면, 앞서 보낸 저장의 답을 받기 전에
+     *               연달아 보낸 저장이라 seenAt이 옛것이어도 덮어써도 된다
+     */
+    public boolean changedElsewhereSince(LocalDateTime seenAt, String editor) {
+        return updatedAt.isAfter(seenAt) && !Objects.equals(editedBy, editor);
+    }
+
+    /** 고친 화면을 남긴다. */
+    public void editedBy(String editor) {
+        this.editedBy = editor;
+    }
+
+    public String editedBy() {
+        return editedBy;
     }
 
     public void submit(LocalDateTime now) {

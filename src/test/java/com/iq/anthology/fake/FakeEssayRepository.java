@@ -57,6 +57,7 @@ public class FakeEssayRepository implements EssayRepository {
 
     private static Essay copy(Essay e) {
         return new Essay(e.id(), e.anthologyId(), e.contributorId(), e.title(), e.quote(), e.body(), e.status(),
-                e.includedInBook(), e.createdAt(), e.updatedAt(), e.submittedAt(), e.bookOrder(), e.publicSample());
+                e.includedInBook(), e.createdAt(), e.updatedAt(), e.submittedAt(), e.bookOrder(), e.publicSample(),
+                e.editedBy());
     }
 }
