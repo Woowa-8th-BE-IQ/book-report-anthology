@@ -1,5 +1,6 @@
 package com.iq.anthology.web;
 
+import com.iq.anthology.essay.Essay;
 
 /** 화면 폼 바인딩용. 검증은 도메인이 한다. */
 public final class Forms {
@@ -7,7 +8,23 @@ public final class Forms {
     private Forms() {
     }
 
-    public static class OpenAnthology {
+    /** 짧은 칸(제목·이름 등)을 되돌려 줄 때의 상한. 도메인 상한(가장 긴 것이 책 제목 100자)보다 넉넉하다. */
+    static final int SHORT_FIELD_KEEP = 300;
+
+    /**
+     * 오류와 함께 원래 화면으로 되돌려 보내는 폼. 되돌려 보내는 동안 세션에 잠깐 담기므로, 그 전에 칸마다 길이를 자른다.
+     * 자르지 않으면 받은 입력이 통째로(요청당 최대 수 MB) 세션에 남아, 로그인 없는 요청만으로 서버 메모리가 찬다.
+     * 상한은 도메인 상한보다 넉넉해서, 조금 넘겨 쓴 글은 그대로 돌아와 고쳐 쓸 수 있다.
+     */
+    public interface Returnable {
+        void clip();
+    }
+
+    static String clip(String value, int keep) {
+        return value == null || value.length() <= keep ? value : value.substring(0, keep);
+    }
+
+    public static class OpenAnthology implements Returnable {
         private String title;
         private String bookTitle;
         private String bookAuthor;
@@ -28,9 +45,19 @@ public final class Forms {
         public void setNickname(String nickname) { this.nickname = nickname; }
         public String getRealName() { return realName; }
         public void setRealName(String realName) { this.realName = realName; }
+
+        @Override
+        public void clip() {
+            title = Forms.clip(title, SHORT_FIELD_KEEP);
+            bookTitle = Forms.clip(bookTitle, SHORT_FIELD_KEEP);
+            bookAuthor = Forms.clip(bookAuthor, SHORT_FIELD_KEEP);
+            dueDate = Forms.clip(dueDate, SHORT_FIELD_KEEP);
+            nickname = Forms.clip(nickname, SHORT_FIELD_KEEP);
+            realName = Forms.clip(realName, SHORT_FIELD_KEEP);
+        }
     }
 
-    public static class Join {
+    public static class Join implements Returnable {
         private String nickname;
         private String realName;
 
@@ -38,9 +65,15 @@ public final class Forms {
         public void setNickname(String nickname) { this.nickname = nickname; }
         public String getRealName() { return realName; }
         public void setRealName(String realName) { this.realName = realName; }
+
+        @Override
+        public void clip() {
+            nickname = Forms.clip(nickname, SHORT_FIELD_KEEP);
+            realName = Forms.clip(realName, SHORT_FIELD_KEEP);
+        }
     }
 
-    public static class WriteEssay {
+    public static class WriteEssay implements Returnable {
         private String title;
         private String quote;
         private String body;
@@ -51,5 +84,13 @@ public final class Forms {
         public void setQuote(String quote) { this.quote = quote; }
         public String getBody() { return body; }
         public void setBody(String body) { this.body = body; }
+
+        /** 본문·밑줄은 줄바꿈이 두 글자(CRLF)로 올 수 있어 도메인 상한의 두 배까지 돌려준다. */
+        @Override
+        public void clip() {
+            title = Forms.clip(title, SHORT_FIELD_KEEP);
+            quote = Forms.clip(quote, Essay.QUOTE_MAX * 2);
+            body = Forms.clip(body, Essay.BODY_MAX * 2);
+        }
     }
 }
