@@ -5,6 +5,8 @@ import com.iq.anthology.anthology.AnthologyService;
 import com.iq.anthology.anthology.AnthologyService.Admission;
 import com.iq.anthology.anthology.Contributor;
 import com.iq.anthology.book.BookService;
+import com.iq.anthology.book.Manuscript;
+import com.iq.anthology.book.PdfBook;
 import com.iq.anthology.essay.Essay;
 import com.iq.anthology.essay.EssayService;
 import com.iq.anthology.room.RoomService;
@@ -262,7 +264,10 @@ public class AnthologyController extends FormSupport {
         model.addAttribute("aboutUrl", absolute("/anthologies/" + code + "/about"));
         model.addAttribute("limits", Limits.INSTANCE);
         try {
-            model.addAttribute("manuscript", bookService.manuscript(code, token));
+            Manuscript manuscript = bookService.manuscript(code, token);
+            model.addAttribute("manuscript", manuscript);
+            // 인쇄용 글꼴에 없어 PDF에 제대로 찍히지 않는 글자. 있을 때만 내려받기 옆에 알린다.
+            model.addAttribute("pdfUnprintable", PdfBook.unprintable(manuscript));
         } catch (DomainException e) {
             if (e.type() != ErrorType.RULE_VIOLATION) {
                 throw e;

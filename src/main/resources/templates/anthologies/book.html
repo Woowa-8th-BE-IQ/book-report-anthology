@@ -121,6 +121,12 @@
         <div>
           <b>인쇄용 PDF · A5</b>
           <p>부크크, 교보문고 바로출판에 그대로 올려 종이책으로 낼 수 있어요</p>
+          <p class="pdf-missing" th:if="${pdfUnprintable != null and !pdfUnprintable.isEmpty()}">
+            PDF에 그대로 찍히지 않는 글자가 있어요:
+            <th:block th:each="letter, stat : ${pdfUnprintable}" th:if="${stat.index < 20}"><span th:text="${letter}">😀</span> </th:block>
+            <th:block th:if="${pdfUnprintable.size() > 20}" th:text="'외 ' + ${pdfUnprintable.size() - 20} + '개'">외 3개</th:block><br>
+            인쇄용 글꼴에 없는 글자라 PDF에서는 빠지거나 악센트 없이 찍혀요. EPUB에는 그대로 들어가요.
+          </p>
         </div>
         <a class="btn ghost small" th:href="@{/anthologies/{code}/book.pdf(code=${a.code()})}">PDF</a>
       </div>
