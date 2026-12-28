@@ -173,8 +173,11 @@ public final class PdfBook {
         kicker.setSpacingBefore(150);
         document.add(kicker);
         Paragraph title = paragraph(manuscript.title(), fonts.title, Element.ALIGN_CENTER);
-        title.setSpacingBefore(14);
-        title.setLeading(0, 1.35f);
+        // 줄 간격을 표제 글자 크기에 맞춘다. 비율로만 주면 문단의 기본 크기(12pt)로 계산돼,
+        // 긴 제목이 두 줄로 넘어갈 때 줄이 겹쳤다. 첫 줄의 자리는 전과 같게 앞 여백을 그만큼 줄인다.
+        float titleLeading = fonts.title.getSize() * 1.35f;
+        title.setLeading(titleLeading);
+        title.setSpacingBefore(14 - (titleLeading - Font.DEFAULTSIZE * 1.35f));
         document.add(title);
         Paragraph source = paragraph(manuscript.readLine(), fonts.soft, Element.ALIGN_CENTER);
         source.setSpacingBefore(18);

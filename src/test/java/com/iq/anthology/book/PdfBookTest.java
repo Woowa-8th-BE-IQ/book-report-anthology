@@ -177,6 +177,20 @@ class PdfBookTest {
         }
     }
 
+    @Test
+    void 표제가_두_줄로_넘어가도_줄이_겹치지_않는다() throws IOException {
+        // 표제는 22pt다. 줄 간격을 문단의 기본 크기(12pt)로 계산하면 16.2pt가 되어 둘째 줄이 첫 줄에 겹친다
+        Manuscript longTitle = new Manuscript(manuscript.identifier(),
+                "가나다라마바사아자차 카타파하 가나다라마바사아자차 카타파하 가나다라", manuscript.citation(),
+                manuscript.readLine(), manuscript.introduction(), manuscript.closedOn(), manuscript.pieces());
+
+        String titlePage = new String(new PdfReader(PdfBook.write(longTitle)).getPageContent(1),
+                StandardCharsets.ISO_8859_1);
+
+        assertThat(count(titlePage, " -29.7 Td")).isGreaterThanOrEqualTo(2); // 표제 두 줄 모두 22pt × 1.35
+        assertThat(titlePage).doesNotContain(" -16.2 Td");
+    }
+
     private static Manuscript pieceOf(String title, String body) {
         return new Manuscript("urn:uuid:00000000-0000-0000-0000-000000000001", "일단 나부터 읽어 봅니다",
                 "마틴 파울러, 『리팩터링』", "마틴 파울러, 『리팩터링』을 읽고", null, LocalDate.of(2026, 12, 1),
