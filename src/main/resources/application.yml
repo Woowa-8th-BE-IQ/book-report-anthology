@@ -10,6 +10,11 @@ spring:
       mode: always
   thymeleaf:
     cache: false
+  servlet:
+    multipart:
+      # 모임방 사진 한 장(최대 600KB)과 곁들이는 말. 화면이 줄여서 보내므로 이보다 큰 요청은 받지 않는다.
+      max-file-size: 1MB
+      max-request-size: 1MB
   h2:
     console:
       enabled: false

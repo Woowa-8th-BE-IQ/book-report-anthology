@@ -20,14 +20,19 @@ public class JdbcRoomMessageRepository implements RoomMessageRepository {
 
     @Override
     public RoomMessage save(RoomMessage message) {
+        RoomMessage.Picture picture = message.picture();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.sql("""
-                        INSERT INTO room_message (anthology_id, contributor_id, body, created_at)
-                        VALUES (:anthologyId, :contributorId, :body, :createdAt)
+                        INSERT INTO room_message (anthology_id, contributor_id, body, image_id, image_width,
+                                                  image_height, created_at)
+                        VALUES (:anthologyId, :contributorId, :body, :imageId, :imageWidth, :imageHeight, :createdAt)
                         """)
                 .param("anthologyId", message.anthologyId())
                 .param("contributorId", message.contributorId())
                 .param("body", message.body())
+                .param("imageId", picture == null ? null : picture.id(), java.sql.Types.BIGINT)
+                .param("imageWidth", picture == null ? null : picture.width(), java.sql.Types.INTEGER)
+                .param("imageHeight", picture == null ? null : picture.height(), java.sql.Types.INTEGER)
                 .param("createdAt", message.createdAt())
                 .update(keyHolder, "id");
         message.assignId(keyHolder.getKeyAs(Long.class));
@@ -42,12 +47,7 @@ public class JdbcRoomMessageRepository implements RoomMessageRepository {
                         """)
                 .param("anthologyId", anthologyId)
                 .param("limit", limit)
-                .query((rs, rowNum) -> new RoomMessage(
-                        rs.getLong("id"),
-                        rs.getLong("anthology_id"),
-                        rs.getLong("contributor_id"),
-                        rs.getString("body"),
-                        rs.getObject("created_at", LocalDateTime.class)))
+                .query(MESSAGE)
                 .list();
         List<RoomMessage> oldestFirst = new ArrayList<>(newestFirst);
         Collections.reverse(oldestFirst);
@@ -69,9 +69,13 @@ public class JdbcRoomMessageRepository implements RoomMessageRepository {
                 .update();
     }
 
-    private static final org.springframework.jdbc.core.RowMapper<RoomMessage> MESSAGE = (rs, rowNum) -> new RoomMessage(
-            rs.getLong("id"), rs.getLong("anthology_id"), rs.getLong("contributor_id"), rs.getString("body"),
-            rs.getObject("created_at", LocalDateTime.class));
+    private static final org.springframework.jdbc.core.RowMapper<RoomMessage> MESSAGE = (rs, rowNum) -> {
+        long imageId = rs.getLong("image_id");
+        RoomMessage.Picture picture = rs.wasNull() ? null
+                : new RoomMessage.Picture(imageId, rs.getInt("image_width"), rs.getInt("image_height"));
+        return new RoomMessage(rs.getLong("id"), rs.getLong("anthology_id"), rs.getLong("contributor_id"),
+                rs.getString("body"), picture, rs.getObject("created_at", LocalDateTime.class));
+    };
 
     @Override
     public List<RoomMessage> before(Long anthologyId, Long beforeId, int limit) {

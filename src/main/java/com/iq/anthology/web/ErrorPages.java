@@ -7,6 +7,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 화면용 오류 처리. 상태 코드는 오류 종류가 정한다(404/403/409/422). */
@@ -21,6 +22,11 @@ public class ErrorPages {
     @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
     public String badRequest(HttpServletResponse response, Model model) {
         return render(response, model, 400, "요청 형식이 올바르지 않아요.");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public String tooLarge(HttpServletResponse response, Model model) {
+        return render(response, model, 413, "보낸 파일이 너무 커요.");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

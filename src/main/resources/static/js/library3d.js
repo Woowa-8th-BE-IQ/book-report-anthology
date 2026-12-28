@@ -4916,7 +4916,7 @@ function start() {
       const person = people.get(Number(data.contributorId));
       if (/^\s*필사\s*[:：]/.test(data.body || '')) pinCopy(person || { name: faceOf(data.contributorId)?.dataset.name }, data.body);
       if (/^\s*(발제|📌)\s*[:：]/.test(data.body || '')) pinTopic(person || { name: faceOf(data.contributorId)?.dataset.name }, data.body);
-      if (person && person.place === current.id) bubble(person, data.body || '');
+      if (person && person.place === current.id) bubble(person, data.body || (data.image ? '(사진)' : ''));
       else say(`${person ? `${PLACES[person.place].label} · ` : '모임방 · '}${faceOf(data.contributorId)?.dataset.name || '누군가'}: ${(data.body || '').slice(0, 40)}`);
     });
     source.addEventListener('avatar', (event) => {

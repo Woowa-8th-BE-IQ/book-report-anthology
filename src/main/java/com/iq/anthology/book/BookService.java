@@ -45,7 +45,7 @@ public class BookService {
                 continue;
             }
             days.computeIfAbsent(message.createdAt().format(DAY), day -> new java.util.ArrayList<>())
-                    .add(new Manuscript.TalkLine(speaker.byline(), message.body(),
+                    .add(new Manuscript.TalkLine(speaker.byline(), message.readable(),
                             marks.getOrDefault(message.id(), java.util.List.of()).size()));
         }
         return days.entrySet().stream().map(day -> new Manuscript.TalkDay(day.getKey(), day.getValue())).toList();
