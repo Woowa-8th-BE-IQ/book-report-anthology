@@ -1,1 +1,9 @@
+pluginManagement {
+    repositories {
+        // 플러그인도 라이브러리처럼 구글 미러를 먼저 본다. 플러그인 포털은 Maven Central로 넘겨서 Render 빌드가 429로 막힌다
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'book-report-anthology'
