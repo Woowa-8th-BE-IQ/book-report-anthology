@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.iq.anthology.essay.Essay;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -489,5 +490,50 @@ class AnthologyFlowTest {
                 .andExpect(status().isNoContent())
                 .andReturn().getResponse().getCookie(pass);
         assertThat(cleared.getMaxAge()).isZero();
+    }
+
+    @Test
+    void 되돌려_보내는_폼은_잘라서만_세션에_담는다() throws Exception {
+        // 검증에 실패한 입력은 오류와 함께 되돌려 보내려고 세션에 잠깐 담는다. 통째로 담으면 요청 몇백 번에 메모리가 찬다
+        MvcResult rejected = mvc.perform(post("/anthologies")
+                        .param("title", "가".repeat(200_000))
+                        .param("bookTitle", "나".repeat(200_000))
+                        .param("nickname", "다".repeat(200_000)))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        Forms.OpenAnthology kept = (Forms.OpenAnthology) rejected.getFlashMap().get("form");
+        assertThat(kept.getTitle()).hasSize(Forms.SHORT_FIELD_KEEP);
+        assertThat(kept.getBookTitle()).hasSize(Forms.SHORT_FIELD_KEEP);
+        assertThat(kept.getNickname()).hasSize(Forms.SHORT_FIELD_KEEP);
+
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "폼 지키기").param("bookTitle", "리팩터링").param("nickname", "레오"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+
+        Forms.Join joining = (Forms.Join) mvc.perform(post("/anthologies/{code}/contributors", code)
+                        .param("nickname", "라".repeat(200_000)))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getFlashMap().get("joinForm");
+        assertThat(joining.getNickname()).hasSize(Forms.SHORT_FIELD_KEEP);
+
+        // 조금 넘겨 쓴 독후감은 고쳐 쓸 수 있게 그대로 돌아온다
+        String over = "마".repeat(Essay.BODY_MAX + 500);
+        Forms.WriteEssay returned = (Forms.WriteEssay) mvc.perform(post("/anthologies/{code}/essay", code)
+                        .cookie(editor).param("title", "제목").param("body", over).param("action", "submit"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getFlashMap().get("essayForm");
+        assertThat(returned.getBody()).isEqualTo(over);
+        // 터무니없이 큰 본문은 잘린다
+        Forms.WriteEssay clipped = (Forms.WriteEssay) mvc.perform(post("/anthologies/{code}/essay", code)
+                        .cookie(editor).param("title", "제목").param("quote", "바".repeat(100_000))
+                        .param("body", "마".repeat(400_000)).param("action", "submit"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getFlashMap().get("essayForm");
+        assertThat(clipped.getBody()).hasSize(Essay.BODY_MAX * 2);
+        assertThat(clipped.getQuote()).hasSize(Essay.QUOTE_MAX * 2);
     }
 }
