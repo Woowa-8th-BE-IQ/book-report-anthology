@@ -407,4 +407,87 @@ class AnthologyFlowTest {
     void 없는_문집은_404다() throws Exception {
         mvc.perform(get("/anthologies/{code}", "nothing")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void 남의_출입증은_밖에서_지우거나_바꿔치기할_수_없다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "출입증 지키기")
+                        .param("bookTitle", "리팩터링")
+                        .param("nickname", "레오"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        String pass = "ab_" + code;
+        Cookie editor = opened.getResponse().getCookie(pass);
+        Cookie potato = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getCookie(pass);
+
+        // 다른 사이트에서 보낸 상태 변경 요청은 받지 않는다(브라우저가 알려 주는 출처로 가린다)
+        mvc.perform(post("/pet/leave").param("code", code).cookie(editor).header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "침입자")
+                        .header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "침입자")
+                        .header("Origin", "https://evil.example"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "침입자")
+                        .header("Origin", "null"))
+                .andExpect(status().isForbidden());
+        // 같은 사이트의 요청과 읽기 요청은 그대로 된다
+        mvc.perform(post("/anthologies/{code}/room/typing", code).cookie(editor)
+                        .header("Sec-Fetch-Site", "same-origin").header("Origin", "http://localhost"))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/anthologies/{code}", code).header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(status().isOk());
+        assertThat(mvc.perform(get("/anthologies/{code}", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).doesNotContain("침입자");
+
+        // 출입증 없이 온 요청으로는 출입증이 지워지지 않는다
+        mvc.perform(post("/pet/leave").param("code", code))
+                .andExpect(status().isNoContent())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(post("/pet/leave").param("code", "a b;c"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+
+        // 남의 개인 링크를 눌러도 내 출입증은 그대로다. 바꿀지 먼저 묻는다
+        String asked = mvc.perform(get("/me/{token}", potato.getValue()).cookie(editor))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(asked).contains("레오").contains("감자").contains("/me/" + editor.getValue());
+        // 데스크톱 펫은 화면을 띄울 수 없으니 묻지 않고 붙인 링크로 바꾼다
+        mvc.perform(get("/me/{token}", potato.getValue()).param("to", "pet").cookie(editor)
+                        .header("User-Agent", "Mozilla/5.0 BookReportPet/0.4.9 Chrome/130.0 Electron/33.2.1 Safari/537.36"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().exists("Set-Cookie"));
+        // 바꾸겠다고 하면 바뀐다
+        assertThat(mvc.perform(post("/me/{token}", potato.getValue()).cookie(editor))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getCookie(pass).getValue()).isEqualTo(potato.getValue());
+        // 출입증이 없는 브라우저와 같은 사람의 링크는 묻지 않고 들어간다
+        mvc.perform(get("/me/{token}", potato.getValue()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().exists("Set-Cookie"));
+        mvc.perform(get("/me/{token}", potato.getValue()).cookie(potato))
+                .andExpect(status().is3xxRedirection());
+
+        // 이미 들어와 있는 사람이 참여를 또 보내도 새 사람이 생기지 않고 출입증도 그대로다
+        mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자둘").cookie(potato))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        assertThat(mvc.perform(get("/anthologies/{code}", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).doesNotContain("감자둘");
+
+        // 내 출입증을 가진 요청이면 펫에서 뺄 수 있다
+        Cookie cleared = mvc.perform(post("/pet/leave").param("code", code).cookie(potato))
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(pass);
+        assertThat(cleared.getMaxAge()).isZero();
+    }
 }

@@ -172,12 +172,17 @@ public class PetController {
         return "redirect:/pet?focus=" + code;
     }
 
-    /** 펫에서 이 문집을 뺀다(출입증만 지운다. 문집에서 나가는 것은 아니다). */
+    /**
+     * 펫에서 이 문집을 뺀다(출입증만 지운다. 문집에서 나가는 것은 아니다).
+     * 이 요청이 그 출입증을 들고 왔을 때만 지운다. 출입증 없이 온 요청(다른 사이트가 시킨 요청)으로는 지워지지 않는다.
+     */
     @PostMapping("/pet/leave")
     @ResponseBody
     public ResponseEntity<Void> leave(@RequestParam String code, HttpServletRequest request,
                                       HttpServletResponse response) {
-        cookies.clear(request, response, code);
+        if (CODE.matcher(code).matches() && cookies.read(request, code) != null) {
+            cookies.clear(request, response, code);
+        }
         return ResponseEntity.noContent().build();
     }
 
