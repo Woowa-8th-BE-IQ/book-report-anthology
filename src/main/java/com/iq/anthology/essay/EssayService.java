@@ -8,6 +8,7 @@ import com.iq.anthology.anthology.AnthologyRepository;
 import com.iq.anthology.anthology.AnthologyService;
 import com.iq.anthology.anthology.Contributor;
 import com.iq.anthology.support.DomainException;
+import com.iq.anthology.support.ErrorType;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +44,17 @@ public class EssayService {
     /** 내 독후감을 저장한다. submit이면 제출까지 한다. 첫 저장이면 새로 만든다. 자동 저장도 이 길로 온다. */
     @Transactional
     public Essay save(String code, String token, String title, String quote, String body, boolean submit) {
+        return save(code, token, title, quote, body, submit, null);
+    }
+
+    /**
+     * 쓰기 화면에서 온 저장. 그 화면이 마지막으로 본 뒤에 다른 화면(다른 기기나 탭)이 글을 고쳤으면 덮어쓰지 않고
+     * 충돌로 알린다. 저장은 행 전체를 바꾸기 때문에, 며칠 전 열어 둔 화면에서 한 글자만 쳐도 새 글이 통째로 사라졌다.
+     * 문집 행을 잠근 채 확인하므로 두 화면이 동시에 저장해도 한쪽은 충돌이 된다.
+     */
+    @Transactional
+    public Essay save(String code, String token, String title, String quote, String body, boolean submit,
+                      Screen screen) {
         Anthology anthology = locked(code);
         anthology.requireCollecting("마감한 문집이라 더 쓰거나 고칠 수 없어요.");
         Contributor writer = AnthologyService.requireContributor(anthology, token);
@@ -51,9 +63,12 @@ public class EssayService {
         if (essay == null) {
             essay = essayRepository.save(Essay.start(anthology.id(), writer.id(), now()));
             activityLog.record(anthology.id(), writer.id(), ActivityType.FIRST_SAVED, essay.id());
+        } else if (screen != null && essay.changedElsewhereSince(screen.seenAt(clock), screen.editor())) {
+            throw new ChangedElsewhere(savedAtMillis(essay), essay.updatedAt());
         }
         boolean wasSubmitted = essay.isSubmitted();
         essay.revise(title, quote, body, now());
+        essay.editedBy(screen == null ? null : screen.editor()); // 표를 보내지 않는 예전 화면이 고치면 비운다
         if (submit) {
             essay.submit(now());
         }
@@ -63,6 +78,56 @@ public class EssayService {
             events.publishEvent(new EssayEvents.Submitted(anthology.code(), writer.id(), essay.id()));
         }
         return essay;
+    }
+
+    /** 화면과 주고받는 저장 시각(밀리초). 화면은 이 수를 받아 두었다가 다음 저장 때 그대로 돌려준다. */
+    public long savedAtMillis(Essay essay) {
+        return essay.updatedAt().atZone(clock.getZone()).toInstant().toEpochMilli();
+    }
+
+    /**
+     * 저장을 보낸 쓰기 화면. seenAtMillis는 그 화면이 알고 있는 저장 시각({@link #savedAtMillis}로 받은 수, 처음 쓰는 글이면 0),
+     * editor는 화면을 열 때마다 새로 받는 표다. 화면이 보내지 않았으면(예전에 열어 둔 화면) 만들지 않는다.
+     */
+    public record Screen(long seenAtMillis, String editor) {
+
+        private static final int EDITOR_MAX = 64;
+
+        public static Screen of(Long seenAtMillis, String editor) {
+            if (seenAtMillis == null) {
+                return null;
+            }
+            String trimmed = editor == null ? "" : editor.strip();
+            return new Screen(seenAtMillis, trimmed.length() > EDITOR_MAX ? trimmed.substring(0, EDITOR_MAX) : trimmed);
+        }
+
+        /** 화면이 본 시각의 그 밀리초가 끝나는 때. 저장 시각은 밀리초 아래 자리가 있어, 같은 밀리초면 같은 저장으로 본다. */
+        LocalDateTime seenAt(Clock clock) {
+            return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(seenAtMillis), clock.getZone())
+                    .plusNanos(999_999);
+        }
+    }
+
+    /** 다른 화면이 이 글을 더 최근에 고쳤다. 지금 서버에 있는 글의 저장 시각을 함께 알려 준다. */
+    public static class ChangedElsewhere extends DomainException {
+
+        private final long savedAtMillis;
+        private final transient LocalDateTime savedAt;
+
+        ChangedElsewhere(long savedAtMillis, LocalDateTime savedAt) {
+            super(ErrorType.CONFLICT, "다른 기기나 탭에서 이 글을 더 최근에 고쳤어요. "
+                    + "지금 화면의 글로 덮어쓰려면 한 번 더 저장해 주세요.");
+            this.savedAtMillis = savedAtMillis;
+            this.savedAt = savedAt;
+        }
+
+        public long savedAtMillis() {
+            return savedAtMillis;
+        }
+
+        public LocalDateTime savedAt() {
+            return savedAt;
+        }
     }
 
     /** 독후감 한 편을 읽는다. 남의 글이면 "읽음"을 기록한다. */

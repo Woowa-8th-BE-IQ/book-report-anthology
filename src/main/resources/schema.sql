@@ -113,3 +113,5 @@ CREATE INDEX IF NOT EXISTS idx_room_image_anthology ON room_image (anthology_id)
 ALTER TABLE room_message ADD COLUMN IF NOT EXISTS image_id BIGINT;
 ALTER TABLE room_message ADD COLUMN IF NOT EXISTS image_width INT;
 ALTER TABLE room_message ADD COLUMN IF NOT EXISTS image_height INT;
+-- 독후감을 마지막으로 고친 화면의 표. 오래 열어 둔 탭이나 다른 기기의 저장이 더 새로운 글을 덮어쓰지 않게 가려낸다.
+ALTER TABLE essay ADD COLUMN IF NOT EXISTS edited_by VARCHAR(64);

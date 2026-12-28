@@ -55,7 +55,8 @@ public class JdbcEssayRepository implements EssayRepository {
                         UPDATE essay
                            SET title = :title, quote = :quote, body = :body, status = :status,
                                included_in_book = :includedInBook, updated_at = :updatedAt,
-                               submitted_at = :submittedAt, book_order = :bookOrder, public_sample = :publicSample
+                               submitted_at = :submittedAt, book_order = :bookOrder, public_sample = :publicSample,
+                               edited_by = :editedBy
                          WHERE id = :id
                         """)
                 .param("title", essay.title())
@@ -67,6 +68,7 @@ public class JdbcEssayRepository implements EssayRepository {
                 .param("submittedAt", essay.submittedAt())
                 .param("bookOrder", essay.bookOrder())
                 .param("publicSample", essay.publicSample())
+                .param("editedBy", essay.editedBy(), java.sql.Types.VARCHAR)
                 .param("id", essay.id())
                 .update();
     }
@@ -109,6 +111,7 @@ public class JdbcEssayRepository implements EssayRepository {
                 rs.getObject("updated_at", LocalDateTime.class),
                 rs.getObject("submitted_at", LocalDateTime.class),
                 rs.getObject("book_order", Integer.class),
-                rs.getBoolean("public_sample"));
+                rs.getBoolean("public_sample"),
+                rs.getString("edited_by"));
     }
 }

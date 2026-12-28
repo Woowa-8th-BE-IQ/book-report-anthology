@@ -17,7 +17,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.ContentDisposition;
@@ -37,7 +36,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 public class AnthologyController extends FormSupport {
 
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final AnthologyService anthologyService;
     private final EssayService essayService;
@@ -158,20 +156,24 @@ public class AnthologyController extends FormSupport {
         model.addAttribute("anthology", anthology);
         model.addAttribute("me", me);
         model.addAttribute("essay", mine);
-        model.addAttribute("savedAtMillis", mine == null ? 0 : epochMillis(mine.updatedAt()));
+        model.addAttribute("savedAtMillis", mine == null ? 0 : essayService.savedAtMillis(mine));
+        // 이 화면의 표. 저장할 때 함께 보내, 다른 화면이 더 최근에 고친 글을 덮어쓰지 않게 한다
+        model.addAttribute("editorId", java.util.UUID.randomUUID().toString());
         model.addAttribute("limits", Limits.INSTANCE);
         return "anthologies/write";
     }
 
     @PostMapping("/anthologies/{code}/essay")
     public String save(@PathVariable String code, @ModelAttribute("essayForm") Forms.WriteEssay form,
-                       @RequestParam(defaultValue = "save") String action, HttpServletRequest request,
-                       RedirectAttributes redirect) {
+                       @RequestParam(defaultValue = "save") String action,
+                       @RequestParam(required = false) Long base, @RequestParam(required = false) String editor,
+                       HttpServletRequest request, RedirectAttributes redirect) {
         boolean submit = "submit".equals(action);
         return attempt(redirect, "/anthologies/" + code + "/write", "essayForm", form, () -> {
             String token = cookies.read(request, code);
             boolean firstSubmit = submit && !alreadySubmitted(code, token);
-            Essay essay = essayService.save(code, token, form.getTitle(), form.getQuote(), form.getBody(), submit);
+            Essay essay = essayService.save(code, token, form.getTitle(), form.getQuote(), form.getBody(), submit,
+                    EssayService.Screen.of(base, editor));
             if (submit) {
                 if (firstSubmit) {
                     // 열리는 순간: 문집 화면이 잠긴 카드를 하나씩 풀어 보여 준다
@@ -388,10 +390,6 @@ public class AnthologyController extends FormSupport {
         }
         redirect.addFlashAttribute("notice", "이 기기에서도 이어서 쓸 수 있어요.");
         return "redirect:/anthologies/" + anthology.code();
-    }
-
-    static long epochMillis(LocalDateTime time) {
-        return time.atZone(SEOUL).toInstant().toEpochMilli();
     }
 
     public record ReplyLine(String byline, String body, LocalDateTime createdAt) {

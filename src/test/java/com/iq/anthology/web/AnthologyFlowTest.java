@@ -680,4 +680,64 @@ class AnthologyFlowTest {
                         .param("body", "글은 보낼 수 있어요"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void 오래_열어_둔_화면의_저장은_더_새로운_글을_덮어쓰지_않는다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "덮어쓰기 막기").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+        String autosave = "/anthologies/" + code + "/essay/autosave";
+
+        // 휴대폰 화면이 글을 처음 저장한다(이 화면이 아는 저장 시각이 base가 된다)
+        String first = mvc.perform(post(autosave).cookie(editor).param("title", "가제").param("body", "짧은 초안")
+                        .param("base", "0").param("editor", "phone"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String phoneBase = first.replaceAll(".*\"savedAtMillis\":(\\d+).*", "$1");
+        Thread.sleep(5);
+
+        // 노트북에서 이어 써서 훨씬 길게 고친다(노트북은 화면을 새로 열어 휴대폰의 저장 시각을 안다)
+        String longer = "노트북에서 한참 더 쓴 글. ".repeat(40);
+        String second = mvc.perform(post(autosave).cookie(editor).param("title", "제목을 정했다").param("body", longer)
+                        .param("base", phoneBase).param("editor", "laptop"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String laptopBase = second.replaceAll(".*\"savedAtMillis\":(\\d+).*", "$1");
+        Thread.sleep(5);
+
+        // 며칠 전 열어 둔 휴대폰 화면에서 한 글자를 친다. 자동 저장은 거절되고 노트북의 글이 남는다
+        String refused = mvc.perform(post(autosave).cookie(editor).param("title", "가제").param("body", "짧은 초안!")
+                        .param("base", phoneBase).param("editor", "phone"))
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        assertThat(refused).contains("\"saved\":false").contains("\"conflict\":true")
+                .contains("\"savedAtMillis\":" + laptopBase);
+        assertThat(mvc.perform(get("/anthologies/{code}/write", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).contains("노트북에서 한참 더 쓴 글").doesNotContain("짧은 초안!");
+
+        // 버튼으로 저장해도 마찬가지다. 쓰던 글은 화면에 되돌려 주고, 한 번 더 누르면 그때는 덮어쓴다
+        mvc.perform(post("/anthologies/{code}/essay", code).cookie(editor).param("title", "가제")
+                        .param("body", "짧은 초안!").param("action", "save").param("base", phoneBase)
+                        .param("editor", "phone"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(result -> assertThat(result.getFlashMap().get("error")).asString().contains("더 최근에"));
+        assertThat(mvc.perform(get("/anthologies/{code}/write", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).contains("노트북에서 한참 더 쓴 글");
+
+        // 같은 화면이 연달아 보낸 저장은 앞 저장의 답을 받기 전이라 base가 옛것이어도 받는다
+        mvc.perform(post(autosave).cookie(editor).param("title", "제목을 정했다").param("body", longer + " 더.")
+                        .param("base", phoneBase).param("editor", "laptop"))
+                .andExpect(status().isOk());
+        // 어느 쪽이 최신인지 알고 덮어쓰는 것(최신 저장 시각을 base로)은 받는다
+        String latest = mvc.perform(post(autosave).cookie(editor).param("title", "제목을 정했다")
+                        .param("body", longer + " 더더.").param("base", phoneBase).param("editor", "laptop"))
+                .andReturn().getResponse().getContentAsString().replaceAll(".*\"savedAtMillis\":(\\d+).*", "$1");
+        Thread.sleep(5);
+        mvc.perform(post(autosave).cookie(editor).param("title", "가제").param("body", "휴대폰 글로 덮어쓰기로 했다")
+                        .param("base", latest).param("editor", "phone"))
+                .andExpect(status().isOk());
+        // base를 보내지 않는 예전 화면은 전처럼 저장된다
+        mvc.perform(post(autosave).cookie(editor).param("title", "가제").param("body", "예전 화면"))
+                .andExpect(status().isOk());
+    }
 }

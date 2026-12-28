@@ -137,6 +137,16 @@
     const draftKey = writer.dataset.draftKey;
     const minLength = Number(writer.dataset.bodyMin || 200);
     let serverSavedAt = Number(writer.dataset.savedAt || 0);
+    // 이 화면이 아는 저장 시각(base)과 이 화면의 표(editor)를 저장할 때 함께 보낸다.
+    // 그 뒤에 다른 기기나 탭이 글을 고쳤으면 서버가 덮어쓰지 않고 알려 준다.
+    const baseField = writer.querySelector('[name="base"]');
+    const editorId = writer.querySelector('[name="editor"]')?.value || '';
+    const conflictBox = document.getElementById('conflict');
+    let conflict = null; // 다른 곳에서 더 최근에 고친 글이 있을 때 그 저장 시각
+    const seen = (millis) => {
+      serverSavedAt = millis;
+      if (baseField) baseField.value = String(millis);
+    };
     let lastSaved = JSON.stringify(fields.map((f) => f.value));
     let timer = null;
     let maxWaitTimer = null;
@@ -160,8 +170,8 @@
       clearTimeout(timer);
       clearTimeout(maxWaitTimer);
       maxWaitTimer = null;
-      if (!dirty()) {
-        return;
+      if (!dirty() || conflict) {
+        return; // 충돌이 났으면 어느 쪽을 남길지 정할 때까지 보내지 않는다(이 기기 사본은 계속 남긴다)
       }
       if (inFlight && !keepalive) {
         timer = setTimeout(save, 800);
@@ -175,17 +185,25 @@
         const response = await fetch(writer.dataset.autosave, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-          body: new URLSearchParams({ title, quote, body }),
+          body: new URLSearchParams({ title, quote, body, ...(baseField ? { base: String(serverSavedAt), editor: editorId } : {}) }),
           credentials: 'same-origin',
           keepalive,
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok && result.saved) {
           lastSaved = sent;
-          serverSavedAt = result.savedAtMillis || Date.now();
+          seen(result.savedAtMillis || Date.now());
           show(`저장됨 · ${result.savedAt}`, 'saved');
           if (!dirty()) {
             storage.remove(draftKey);
+          }
+        } else if (response.status === 409 && result.conflict) {
+          conflict = result.savedAtMillis;
+          keepLocal();
+          show(`저장 안 됨 · 다른 곳에서 ${result.savedAt}에 고친 글이 있어요`, 'failed');
+          if (conflictBox) {
+            conflictBox.hidden = false;
+            conflictBox.scrollIntoView({ block: 'nearest' });
           }
         } else {
           show(`저장 안 됨 · ${result.message || '잠시 후 다시 시도할게요'}`, 'failed');
@@ -204,6 +222,22 @@
         maxWaitTimer = setTimeout(save, 15000);
       }
     };
+
+    if (conflictBox) {
+      // 그쪽 글 보기: 화면을 새로 받는다. 이 화면의 글은 이 기기 사본으로 남아, 새 화면에서 불러올지 묻는다.
+      conflictBox.querySelector('[data-conflict="theirs"]').addEventListener('click', () => {
+        keepLocal();
+        leaving = true;
+        window.location.reload();
+      });
+      // 이 화면의 글로 덮어쓰기: 그쪽 저장을 본 것으로 치고 다시 저장한다.
+      conflictBox.querySelector('[data-conflict="mine"]').addEventListener('click', () => {
+        seen(conflict);
+        conflict = null;
+        conflictBox.hidden = true;
+        save();
+      });
+    }
 
     // 200자 문턱
     const threshold = document.querySelector('.threshold');
