@@ -586,6 +586,7 @@ figure.quote .underline { position: absolute; inset: auto 18px -7px 18px; width:
 .download-row:first-of-type { border-top: 0; }
 .download-row > div { flex: 1; }
 .download-row p { margin: 2px 0 0; font-size: 13px; color: var(--ink-soft); }
+.download-row p.pdf-missing { margin-top: 8px; color: var(--danger); line-height: 1.6; }
 
 /* ───────── 2차: 책이 되는 순간 ───────── */
 

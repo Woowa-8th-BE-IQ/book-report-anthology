@@ -110,8 +110,11 @@ class AnthologyFlowTest {
                 .andExpect(status().is3xxRedirection());
 
         // 감자가 맛보기를 허락하면 공개 소개 페이지에 그 한 편만 보인다
-        String potatoEssay = idOf(mvc.perform(get("/anthologies/{code}/book", code).cookie(potato))
-                .andReturn().getResponse().getContentAsString(), "/sample");
+        String bookPage = mvc.perform(get("/anthologies/{code}/book", code).cookie(potato))
+                .andReturn().getResponse().getContentAsString();
+        String potatoEssay = idOf(bookPage, "/sample");
+        // 한글만 있는 원고라 PDF에 못 찍는 글자를 알릴 일이 없다
+        assertThat(bookPage).doesNotContain("찍히지 않는 글자");
         mvc.perform(post("/anthologies/{code}/essays/{id}/sample", code, potatoEssay).cookie(potato)
                         .param("allowed", "true"))
                 .andExpect(status().is3xxRedirection());
@@ -140,6 +143,40 @@ class AnthologyFlowTest {
                 .andExpect(header().string("Content-Type", "application/pdf"))
                 .andReturn().getResponse().getContentAsByteArray();
         assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+    }
+
+    @Test
+    void 인쇄용_글꼴에_없는_글자가_있으면_책_화면에서_알려_준다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "글자 문집").param("bookTitle", "논어").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+        Cookie potato = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+        // 한자와 악센트 글자는 본명조로 찍히니 알리지 않고, 이모지만 알린다
+        mvc.perform(post("/anthologies/{code}/essay", code).cookie(editor)
+                        .param("title", "孔子의 『論語』").param("body", LONG_BODY + " García Márquez도 읽었다 😀")
+                        .param("action", "submit"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/anthologies/{code}/essay", code).cookie(potato)
+                        .param("title", "두 번째 글").param("body", LONG_BODY + " 좋았다 🎉").param("action", "submit"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/anthologies/{code}/close", code).cookie(editor))
+                .andExpect(status().is3xxRedirection());
+
+        String bookPage = mvc.perform(get("/anthologies/{code}/book", code).cookie(potato))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(bookPage).contains("PDF에 그대로 찍히지 않는 글자가 있어요", "<span>😀</span>", "<span>🎉</span>")
+                .doesNotContain("<span>孔</span>", "<span>í</span>");
+        // PDF는 그 글자를 빼고 만들어진다
+        byte[] pdf = mvc.perform(get("/anthologies/{code}/book.pdf", code).cookie(editor))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, java.nio.charset.StandardCharsets.ISO_8859_1)).contains("NotoSerifKR");
     }
 
     @Test
