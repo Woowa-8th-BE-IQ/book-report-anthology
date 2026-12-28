@@ -704,7 +704,19 @@
   }
 
   views.forEach((view) => {
-    const source = new EventSource(view.element.dataset.stream);
+    // 다시 붙으면 끊긴 사이에 놓친 말을 채운다(최근 대화를 받아 아직 없는 것만 붙인다)
+    const catchUp = async () => {
+      try {
+        const response = await fetch(view.element.dataset.say, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const result = await response.json();
+        (result.messages || []).forEach((message) => receive(view, message));
+      } catch (error) { /* 다음에 다시 붙을 때 채운다 */ }
+    };
+    const source = window.RoomStream.open(view.element.dataset.stream, {
+      onDown: () => { view.status.textContent = '다시 연결하는 중…'; },
+      onBack: catchUp,
+    });
     const online = (event) => { const data = parse(event); if (data) view.online.textContent = data.online.length; };
     source.addEventListener('hello', (event) => {
       online(event);
@@ -742,9 +754,6 @@
         restart(avatar, 'excited');
       }
     });
-    source.onerror = () => {
-      if (source.readyState === EventSource.CONNECTING) view.status.textContent = '다시 연결하는 중…';
-    };
 
     const form = view.element.querySelector('.pet-form');
     const input = form.querySelector('textarea, input');
@@ -768,6 +777,9 @@
     input.addEventListener('compositionend', () => { composing = false; });
     let queue = Promise.resolve();
     const send = async (body) => {
+      // 서버가 잠들어 있으면 깨어나는 데 1분쯤 걸린다. 말이 사라진 것처럼 보이지 않게 알린다
+      const slow = setTimeout(() => { view.status.textContent = '보내는 중… 1분쯤 걸릴 수 있어요.'; }, 1500);
+      const sending = () => view.status.textContent.startsWith('보내는 중');
       try {
         const response = await fetch(view.element.dataset.say, {
           method: 'POST',
@@ -776,9 +788,11 @@
           credentials: 'same-origin',
         });
         const result = await response.json().catch(() => ({}));
-        if (response.ok) receive(view, result);
+        clearTimeout(slow);
+        if (response.ok) { receive(view, result); if (sending()) view.status.textContent = ''; }
         else { view.status.textContent = result.message || '보내지 못했어요.'; giveBack(body); }
       } catch (error) {
+        clearTimeout(slow);
         view.status.textContent = '연결이 끊겨 보내지 못했어요.';
         giveBack(body);
       }

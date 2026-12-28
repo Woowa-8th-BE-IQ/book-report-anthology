@@ -356,7 +356,7 @@
 
   // 11. 모임방: SSE로 들고 남·말·쓰는 중을 받는다. 보내기는 fetch, JS가 없으면 폼 제출로 동작한다.
   const room = document.querySelector('main.room[data-stream]');
-  if (room && window.EventSource) {
+  if (room && window.EventSource && window.RoomStream) {
     const me = Number(room.dataset.me);
     const talk = document.getElementById('talk');
     const end = document.getElementById('talk-end');
@@ -639,7 +639,19 @@
       onlineCount.textContent = online.size;
     };
 
-    const source = new EventSource(room.dataset.stream);
+    // 다시 붙으면 끊긴 사이에 놓친 말을 채운다(최근 대화를 받아 아직 없는 것만 붙인다)
+    const catchUp = async () => {
+      try {
+        const response = await fetch(room.dataset.say, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const result = await response.json();
+        (result.messages || []).forEach((message) => append(message));
+      } catch (error) { /* 다음에 다시 붙을 때 채운다 */ }
+    };
+    const source = window.RoomStream.open(room.dataset.stream, {
+      onDown: () => { status.textContent = '연결이 잠깐 끊겼어요. 다시 붙는 중…'; },
+      onBack: catchUp,
+    });
     const parse = (event) => { try { return JSON.parse(event.data); } catch (e) { return null; } };
     source.addEventListener('hello', (event) => {
       const data = parse(event);
@@ -710,11 +722,6 @@
         showBubble(member, '', true);
       }
     });
-    source.onerror = () => {
-      if (source.readyState === EventSource.CONNECTING) {
-        status.textContent = '연결이 잠깐 끊겼어요. 다시 붙는 중…';
-      }
-    };
     window.addEventListener('pagehide', () => source.close());
 
     // 내 아바타 옮기기: 바닥을 누르거나, 바닥에 초점을 두고 방향키(WASD도)를 누른다.
@@ -800,6 +807,9 @@
     let queue = Promise.resolve();
     const giveBack = (body) => { input.value = input.value.trim() ? `${body}\n${input.value}` : body; fit(); };
     const send = async (body) => {
+      // 서버가 잠들어 있으면 깨어나는 데 1분쯤 걸린다. 말이 사라진 것처럼 보이지 않게 알린다
+      const slow = setTimeout(() => { status.textContent = '보내는 중… 서버가 깨어나는 중이면 1분쯤 걸려요.'; }, 1500);
+      const sending = () => status.textContent.startsWith('보내는 중');
       try {
         const response = await fetch(room.dataset.say, {
           method: 'POST',
@@ -808,9 +818,11 @@
           credentials: 'same-origin',
         });
         const result = await response.json().catch(() => ({}));
-        if (response.ok) append(result); // 실시간 이벤트가 먼저 와도 id로 한 번만 붙는다
+        clearTimeout(slow);
+        if (response.ok) { append(result); if (sending()) status.textContent = ''; } // 실시간 이벤트가 먼저 와도 id로 한 번만 붙는다
         else { status.textContent = result.message || '보내지 못했어요. 잠시 후 다시 시도해 주세요.'; giveBack(body); }
       } catch (error) {
+        clearTimeout(slow);
         status.textContent = '연결이 끊겨 보내지 못했어요.';
         giveBack(body);
       }
