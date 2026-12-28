@@ -502,15 +502,57 @@
       }
     });
 
+    // 화면을 새로 받아야 할 때(서버가 새로 배포됐거나, 방을 연 뒤에 들어온 사람이 말했을 때):
+    // 쓰던 말도 보내는 중인 말도 없을 때 새로 고친다. 그래야 치던 말과 줄 서 있던 말이 사라지지 않는다.
+    let pending = 0;
+    let reloading = false;
+    const reloadWhenIdle = () => {
+      if (reloading) return;
+      reloading = true;
+      const tryNow = () => {
+        if (input.value.trim() || pending > 0) return false;
+        window.location.reload();
+        return true;
+      };
+      if (!tryNow()) {
+        const timer = setInterval(() => { if (tryNow()) clearInterval(timer); }, 1500);
+      }
+    };
+    // 방을 연 뒤에 들어온 사람은 이 화면에 자리가 없다. 새로 받으면 자리도 말도 나온다.
+    // 새로 받아도 없는 사람(기록만 남은 사람)이면 되풀이하지 않게, 사람마다 한 번만 한다.
+    const strangers = `ab-strangers-${room.dataset.code || window.location.pathname}`;
+    const meetStranger = (id) => {
+      let met = [];
+      try { met = JSON.parse(sessionStorage.getItem(strangers) || '[]'); } catch (e) { /* 저장소를 못 쓰면 새로 고치지 않는다 */ return; }
+      if (met.includes(id)) return;
+      try { sessionStorage.setItem(strangers, JSON.stringify([...met, id])); } catch (e) { return; }
+      reloadWhenIdle();
+    };
+
+    // id 순서대로 제자리에 끼운다. 보통은 맨 끝이지만, 다시 붙어 놓친 말을 채울 때는 사이에 들어갈 수 있다.
+    const place = (line, id) => {
+      const lines = talk.querySelectorAll('.talk-line[data-id]');
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        if (Number(lines[i].dataset.id) < id) {
+          if (i === lines.length - 1) talk.insertBefore(line, end);
+          else lines[i].after(line);
+          return;
+        }
+      }
+      if (lines.length) lines[0].before(line);
+      else talk.insertBefore(line, end);
+    };
+
     const append = (message) => {
       if (seen.has(message.id)) {
         return;
       }
-      seen.add(message.id);
       const member = memberOf(message.contributorId);
       if (!member) {
+        meetStranger(message.contributorId);
         return;
       }
+      seen.add(message.id);
       const stick = nearBottom() || message.contributorId === me;
       talk.querySelector('.talk-empty')?.remove();
       const callsMe = (message.mentions || []).includes(me);
@@ -536,7 +578,7 @@
       window.MentionMarkup?.decorate(text, document);
       body.append(who, text, markButton(message));
       line.append(avatar, body);
-      talk.insertBefore(line, end);
+      place(line, message.id);
       if (stick) {
         toBottom();
       }
@@ -639,14 +681,17 @@
       onlineCount.textContent = online.size;
     };
 
-    // 다시 붙으면 끊긴 사이에 놓친 말을 채운다(최근 대화를 받아 아직 없는 것만 붙인다)
+    // 붙을 때마다(처음 붙을 때와 다시 붙을 때) 그사이 놓친 말을 채운다. 화면의 가장 오래된 말보다 새것만 본다.
+    let catching = false;
     const catchUp = async () => {
+      if (catching) return;
+      catching = true;
       try {
-        const response = await fetch(room.dataset.say, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-        if (!response.ok) return;
-        const result = await response.json();
-        (result.messages || []).forEach((message) => append(message));
-      } catch (error) { /* 다음에 다시 붙을 때 채운다 */ }
+        const floor = seen.size ? Math.min(...seen) : 0;
+        (await window.RoomStream.missed(room.dataset.say, floor, (id) => seen.has(id))).forEach((message) => append(message));
+      } catch (error) { /* 다음에 붙을 때 채운다 */ } finally {
+        catching = false;
+      }
     };
     const source = window.RoomStream.open(room.dataset.stream, {
       onDown: () => { status.textContent = '연결이 잠깐 끊겼어요. 다시 붙는 중…'; },
@@ -665,15 +710,8 @@
       });
       room.classList.toggle('can-walk', data.online.includes(me));
       status.textContent = '';
-      // 서버가 새로 배포됐으면 쓰던 말이 없을 때 새로 고친다
-      if (data.build && room.dataset.build && data.build !== room.dataset.build && !room.dataset.refreshing) {
-        room.dataset.refreshing = '1';
-        const timer = setInterval(() => {
-          if (input.value.trim()) return;
-          clearInterval(timer);
-          window.location.reload();
-        }, 3000);
-      }
+      // 서버가 새로 배포됐으면 쓰던 말·보내는 중인 말이 없을 때 새로 고친다
+      if (data.build && room.dataset.build && data.build !== room.dataset.build) reloadWhenIdle();
     });
     source.addEventListener('presence', (event) => { const data = parse(event); if (data) setOnline(data.online); });
     // 누가 캐릭터를 바꾸면 자리와 대화의 얼굴을 바로 바꾼다(서버가 그린 SVG, 사용자 글자 없음)
@@ -722,7 +760,6 @@
         showBubble(member, '', true);
       }
     });
-    window.addEventListener('pagehide', () => source.close());
 
     // 내 아바타 옮기기: 바닥을 누르거나, 바닥에 초점을 두고 방향키(WASD도)를 누른다.
     const floor = document.getElementById('floor');
@@ -836,7 +873,8 @@
       fit();
       lastTyping = 0;
       status.textContent = '';
-      queue = queue.then(() => send(body));
+      pending += 1;
+      queue = queue.then(() => send(body)).finally(() => { pending -= 1; });
       input.focus();
     });
   }
