@@ -1346,3 +1346,19 @@ figure.quote .underline { position: absolute; inset: auto 18px -7px 18px; width:
   .critter-art:is(:hover, :focus) .critter-stage .critter-hedgehog .fluff { transform-origin: 50% 100%; animation: fluff-bounce .35s ease-in-out infinite; }
   .critter-art:is(:hover, :focus) .critter-stage .critter-hedgehog .pencil { transform-origin: 0% 100%; animation: pencil-spring .7s ease-in-out infinite; }
 }
+
+/* 모임방 사진: 대화 속 사진(누르면 새 탭에서 크게), 보내기 단추, 보내기 전 미리 보기 */
+.talk-photo { display: inline-block; max-width: min(320px, 100%); margin: 0 0 4px; line-height: 0; border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; overflow: hidden; background: var(--paper); vertical-align: top; }
+.talk-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 360px; }
+.talk-line.mine .talk-photo { border-radius: 14px 4px 14px 14px; }
+.talk-line.mine .talk-body { display: flex; flex-direction: column; align-items: flex-end; }
+.talk-line.mine .talk-body .mark-btn { align-self: flex-end; }
+.photo-btn { align-self: flex-end; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--muted); cursor: pointer; }
+.photo-btn[hidden] { display: none; }
+.photo-btn .i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.photo-btn:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.talk-attach { position: relative; align-self: flex-start; margin: 0 12px; padding: 8px 8px 0; }
+.talk-attach[hidden] { display: none; }
+.talk-attach img { display: block; max-width: 160px; max-height: 120px; border: 1px solid var(--line); border-radius: 10px; }
+.talk-attach-remove { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink-soft); font-size: 15px; line-height: 1; cursor: pointer; }
+.talk-attach-remove:hover { color: var(--accent); border-color: var(--accent); }

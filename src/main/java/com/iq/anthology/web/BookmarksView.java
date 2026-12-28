@@ -33,7 +33,7 @@ public record BookmarksView(Anthology anthology, Long meId, List<Day> days, int 
                     .map(Contributor::nickname).toList();
             days.computeIfAbsent(message.createdAt().format(DAY), day -> new ArrayList<>())
                     .add(new Entry(message.id(), author.nickname(), Avatar.of(author), author.id().equals(me),
-                            message.body(), message.createdAt().format(TIME), names, markers.contains(me)));
+                            message.readable(), message.createdAt().format(TIME), names, markers.contains(me)));
             total++;
         }
         return new BookmarksView(collection.anthology(), me,

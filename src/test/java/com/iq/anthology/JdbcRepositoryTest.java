@@ -15,7 +15,9 @@ import com.iq.anthology.essay.Essay;
 import com.iq.anthology.essay.JdbcEssayRepository;
 import com.iq.anthology.essay.JdbcReplyRepository;
 import com.iq.anthology.essay.Reply;
+import com.iq.anthology.room.JdbcRoomImageRepository;
 import com.iq.anthology.room.JdbcRoomMessageRepository;
+import com.iq.anthology.room.RoomImage;
 import com.iq.anthology.room.RoomMessage;
 import com.iq.anthology.support.ErrorType;
 import java.time.LocalDate;
@@ -29,7 +31,7 @@ import org.springframework.context.annotation.Import;
 /** 실제 H2에서 매핑과 DB 제약(동시성 방어선)을 확인한다. */
 @JdbcTest
 @Import({JdbcAnthologyRepository.class, JdbcEssayRepository.class, JdbcReplyRepository.class, JdbcActivityLog.class,
-        JdbcRoomMessageRepository.class})
+        JdbcRoomMessageRepository.class, JdbcRoomImageRepository.class})
 class JdbcRepositoryTest {
 
     @Autowired
@@ -42,6 +44,8 @@ class JdbcRepositoryTest {
     private JdbcActivityLog activity;
     @Autowired
     private JdbcRoomMessageRepository roomMessages;
+    @Autowired
+    private JdbcRoomImageRepository roomImages;
 
     private Anthology anthology;
 
@@ -211,6 +215,39 @@ class JdbcRepositoryTest {
 
         roomMessages.deleteByContributor(editorId);
         assertThat(roomMessages.recent(anthology.id(), 3)).isEmpty();
+    }
+
+    @Test
+    void 모임방_사진은_바이트를_따로_두고_말에는_id와_크기만_남긴다() {
+        Long editorId = anthology.editor().id();
+        Contributor potato = anthology.join("감자", null, "token-potato", NOW);
+        anthologies.addContributor(anthology.id(), potato);
+        byte[] bytes = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, (byte) 0xFF, (byte) 0xD9};
+
+        RoomImage saved = roomImages.save(RoomImage.of(anthology.id(), editorId, bytes, 640, 480, NOW));
+        roomImages.save(RoomImage.of(anthology.id(), potato.id(), bytes, 10, 10, NOW));
+        RoomMessage shown = roomMessages.save(RoomMessage.show(anthology.id(), editorId, "여기요",
+                new RoomMessage.Picture(saved.id(), 640, 480), NOW));
+        roomMessages.save(RoomMessage.say(anthology.id(), editorId, "글만", NOW.plusMinutes(1)));
+
+        // 바이트는 그대로 돌아오고, 다른 문집의 id로는 찾지 못한다
+        RoomImage found = roomImages.find(anthology.id(), saved.id()).orElseThrow();
+        assertThat(found.content()).isEqualTo(bytes);
+        assertThat(found.width()).isEqualTo(640);
+        assertThat(roomImages.find(anthology.id() + 999, saved.id())).isEmpty();
+        assertThat(roomImages.countByAnthology(anthology.id())).isEqualTo(2);
+        assertThat(roomImages.totalBytes()).isEqualTo(bytes.length * 2L);
+
+        // 말에는 사진의 id와 크기만 있다. 글만 보낸 말에는 없다
+        List<RoomMessage> recent = roomMessages.recent(anthology.id(), 10);
+        assertThat(recent.get(0).picture()).isEqualTo(new RoomMessage.Picture(saved.id(), 640, 480));
+        assertThat(recent.get(1).picture()).isNull();
+        assertThat(roomMessages.findById(shown.id()).orElseThrow().picture().id()).isEqualTo(saved.id());
+
+        // 내보낸 사람의 사진은 지운다
+        roomImages.deleteByContributor(editorId);
+        assertThat(roomImages.find(anthology.id(), saved.id())).isEmpty();
+        assertThat(roomImages.countByAnthology(anthology.id())).isEqualTo(1);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.iq.anthology.room;
 import com.iq.anthology.anthology.Anthology;
 import com.iq.anthology.anthology.AnthologyService;
 import com.iq.anthology.anthology.Contributor;
+import com.iq.anthology.support.DomainException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -21,15 +22,18 @@ public class RoomService {
     private final AnthologyService anthologyService;
     private final com.iq.anthology.anthology.AnthologyRepository anthologies;
     private final RoomMessageRepository messages;
+    private final RoomImageRepository images;
     private final RoomHub hub;
     private final RoomNews news;
     private final Clock clock;
 
     public RoomService(AnthologyService anthologyService, com.iq.anthology.anthology.AnthologyRepository anthologies,
-                       RoomMessageRepository messages, RoomHub hub, RoomNews news, Clock clock) {
+                       RoomMessageRepository messages, RoomImageRepository images, RoomHub hub, RoomNews news,
+                       Clock clock) {
         this.anthologyService = anthologyService;
         this.anthologies = anthologies;
         this.messages = messages;
+        this.images = images;
         this.hub = hub;
         this.news = news;
         this.clock = clock;
@@ -137,6 +141,45 @@ public class RoomService {
         return said;
     }
 
+    /**
+     * 사진을 보낸다. 곁들이는 말은 없어도 된다. 사진은 문집마다, 그리고 서비스 전체로 보관 한도가 있다.
+     * 사진을 먼저 저장하고 말을 저장한다. 말 저장이 실패하면 주인 없는 사진이 남지 않게 지운다.
+     */
+    public Said show(String code, String token, String caption, byte[] content, int width, int height) {
+        Anthology anthology = anthologyService.get(code);
+        Contributor me = AnthologyService.requireContributor(anthology, token);
+        LocalDateTime now = LocalDateTime.now(clock);
+        RoomImage image = RoomImage.of(anthology.id(), me.id(), content, width, height, now);
+        String body = RoomMessage.caption(caption); // 말의 규칙(길이)을 사진을 저장하기 전에 본다
+        if (images.countByAnthology(anthology.id()) >= RoomImage.MAX_PER_ANTHOLOGY) {
+            throw DomainException.rule("이 문집에는 사진을 더 보낼 수 없어요. (최대 " + RoomImage.MAX_PER_ANTHOLOGY + "장)");
+        }
+        if (images.totalBytes() + content.length > RoomImage.MAX_TOTAL_BYTES) {
+            throw DomainException.rule("사진 보관함이 가득 찼어요. 지금은 사진을 보낼 수 없어요.");
+        }
+        Long imageId = images.save(image).id();
+        RoomMessage message;
+        try {
+            message = messages.save(RoomMessage.show(anthology.id(), me.id(), body,
+                    new RoomMessage.Picture(imageId, width, height), now));
+        } catch (RuntimeException e) {
+            images.delete(imageId);
+            throw e;
+        }
+        Said said = new Said(message, Mentions.find(message.body(), anthology.contributors(), me.id()));
+        messages.markRead(me.id(), message.id());
+        hub.broadcast(anthology.id(), "message", said.event());
+        return said;
+    }
+
+    /** 모임방 사진 한 장. 이 문집에 참여한 사람만 본다. */
+    public RoomImage image(String code, String token, Long imageId) {
+        Anthology anthology = anthologyService.get(code);
+        AnthologyService.requireContributor(anthology, token);
+        return images.find(anthology.id(), imageId)
+                .orElseThrow(() -> DomainException.notFound("사진을 찾을 수 없어요."));
+    }
+
     /** 여기까지 읽었다(펫·방에서 대화를 보고 있을 때). */
     public void read(String code, String token, Long messageId) {
         Anthology anthology = anthologyService.get(code);
@@ -227,17 +270,24 @@ public class RoomService {
     /** 엮은이가 참여자를 내보내면 그 사람의 말과 연결도 정리한다. */
     public void forget(Long anthologyId, Long contributorId) {
         messages.deleteByContributor(contributorId);
+        images.deleteByContributor(contributorId);
         hub.kick(anthologyId, contributorId);
     }
 
+    /** 사진이 붙은 말에는 image(id, width, height)가 함께 간다. 주소는 화면이 만든다. */
     public static Map<String, Object> event(RoomMessage message, java.util.Set<Long> mentions) {
-        return Map.of(
-                "id", message.id(),
-                "contributorId", message.contributorId(),
-                "body", message.body(),
-                "at", message.createdAt().format(TIME),
-                "mentions", List.copyOf(mentions),
-                "marks", 0);
+        Map<String, Object> event = new java.util.LinkedHashMap<>();
+        event.put("id", message.id());
+        event.put("contributorId", message.contributorId());
+        event.put("body", message.body());
+        event.put("at", message.createdAt().format(TIME));
+        event.put("mentions", List.copyOf(mentions));
+        event.put("marks", 0);
+        RoomMessage.Picture picture = message.picture();
+        if (picture != null) {
+            event.put("image", Map.of("id", picture.id(), "width", picture.width(), "height", picture.height()));
+        }
+        return event;
     }
 
     /** unread는 내가 읽은 뒤 남이 한 말 수, lastRead는 마지막으로 읽은 말 id. */

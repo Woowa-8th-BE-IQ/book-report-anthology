@@ -445,3 +445,16 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 @keyframes hug-roll { 0% { transform: rotate(0deg); } 8%, 24% { transform: translateY(-3px) scale(.98, 1.02); } 16%, 32% { transform: scale(1.03, .97); } 40% { transform: none; } 46% { transform: translateY(4px) scale(.84) rotate(0deg); } 84% { transform: translateY(4px) scale(.84) rotate(calc(var(--dir) * 360deg)); } 90% { transform: translateY(-4px) scale(1.05, .95) rotate(calc(var(--dir) * 360deg)); } 95%, 100% { transform: rotate(calc(var(--dir) * 360deg)); } }
 @keyframes fluff-bounce { 0%, 100% { transform: none; } 50% { transform: scale(1.04, .94); } }
 @keyframes pencil-spring { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+
+/* 펫 대화의 사진: 작게 보여 주고 누르면 커진다. 보내기 단추와 보내기 전 미리 보기 */
+.pet-photo { display: block; margin: 0 0 3px; padding: 0; border: 0; background: none; line-height: 0; cursor: zoom-in; }
+.pet-photo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 110px; border-radius: 8px; }
+.pet-photo.big { cursor: zoom-out; }
+.pet-photo.big img { max-height: 300px; }
+.pet-form .pet-photo-btn { flex: none; display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--muted); cursor: pointer; }
+.pet-form .pet-photo-btn[hidden] { display: none; }
+.pet-form .pet-photo-btn:hover { color: var(--accent); border-color: var(--accent); }
+.pet-attach { position: relative; align-self: flex-start; margin: 0 8px; padding: 6px 6px 0; }
+.pet-attach[hidden] { display: none; }
+.pet-attach img { display: block; max-width: 110px; max-height: 80px; border: 1px solid var(--line); border-radius: 8px; }
+.pet-attach-remove { position: absolute; top: 0; right: 0; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink-soft); font-size: 13px; line-height: 1; cursor: pointer; }

@@ -521,6 +521,8 @@
         const text = document.createElement('span');
         text.textContent = message.body;
         window.MentionMarkup?.decorate(text, view.element);
+        const picture = photoOf(view, message);
+        if (picture) text.prepend(picture);
         line.append(whoOf(view, message.contributorId), name, text, markButton(message));
         fragment.append(line);
       });
@@ -535,6 +537,19 @@
     }
   };
 
+  // 사진이 붙은 말이면 작은 사진(누르면 커진다)을 돌려준다. 펫은 브라우저가 아니라서 새 창으로 열지 않는다.
+  const photoOf = (view, message) => {
+    const base = view.element.dataset.images;
+    if (!message.image || !window.RoomPhoto || !base) return null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pet-photo';
+    button.title = '눌러서 크게 보기';
+    button.append(window.RoomPhoto.picture(base, message.image));
+    return button;
+  };
+  const spoken = (message) => (window.RoomPhoto ? window.RoomPhoto.label(message) : message.body);
+
   const addLine = (view, message) => {
     const line = document.createElement('li');
     const callsMe = (message.mentions || []).includes(view.me);
@@ -545,6 +560,12 @@
     const text = document.createElement('span');
     text.textContent = message.body;
     window.MentionMarkup?.decorate(text, view.element);
+    const picture = photoOf(view, message);
+    if (picture) {
+      text.prepend(picture);
+      // 사진은 받아야 높이가 정해진다. 보고 있는 대화면 다 받은 뒤에도 맨 아래에 둔다
+      picture.querySelector('img').addEventListener('load', () => { if (view.code === selected && view.stuck !== false) scrollLog(view); }, { once: true });
+    }
     line.append(whoOf(view, message.contributorId), name, text, markButton(message));
     // id 순서대로 제자리에 끼운다. 보통은 맨 끝이지만, 다시 붙어 놓친 말을 채울 때는 사이에 들어갈 수 있다.
     const lines = view.log.querySelectorAll('.pet-line[data-id]');
@@ -603,7 +624,7 @@
     name.textContent = (many ? `[${view.title}] ` : '') + (template?.dataset.name || '')
       + (called ? '님이 나를 불렀어요' : '');
     const text = document.createElement('p');
-    text.textContent = message.body;
+    text.textContent = spoken(message);
     window.MentionMarkup?.decorate(text, view.element);
     body.append(name, text);
     bubble.append(mini, body);
@@ -695,7 +716,7 @@
   // 쓰던 말·보내는 중인 말이 있거나 메뉴·캐릭터 고르기를 보고 있으면 끝날 때까지 기다린다.
   let refreshing = null;
   let pending = 0;
-  const busy = () => pending > 0 || !menu.hidden || !dresser.hidden || !creator.hidden || !soundPanel.hidden
+  const busy = () => pending > 0 || Boolean(document.querySelector('.pet-attach:not([hidden])')) || !menu.hidden || !dresser.hidden || !creator.hidden || !soundPanel.hidden
     || [...views.values()].some((view) => view.element.querySelector('.pet-form textarea')?.value.trim());
   function refreshWhenIdle() {
     if (refreshing) return;
@@ -789,39 +810,84 @@
     input.addEventListener('compositionstart', () => { composing = true; });
     input.addEventListener('compositionend', () => { composing = false; });
     let queue = Promise.resolve();
-    const send = async (body) => {
+    // 보낼 사진: 단추로 고르거나 입력칸에 붙여 넣는다. 한 번에 한 장.
+    const photoButton = form.querySelector('.pet-photo-btn');
+    const photoInput = view.element.querySelector('.pet-photo-input');
+    const attach = view.element.querySelector('.pet-attach');
+    const canPhoto = Boolean(window.RoomPhoto && view.element.dataset.images && photoButton && photoInput && attach);
+    let photo = null; // { blob, width, height, preview }
+    const showPhoto = (next) => {
+      if (photo) URL.revokeObjectURL(photo.preview);
+      photo = next;
+      attach.hidden = !photo;
+      if (photo) attach.querySelector('img').src = photo.preview;
+    };
+    const pickPhoto = async (file) => {
+      if (!canPhoto || !file) return;
+      view.status.textContent = '사진을 준비하는 중…';
+      try {
+        const ready = await window.RoomPhoto.prepare(file);
+        showPhoto({ ...ready, preview: URL.createObjectURL(ready.blob) });
+        view.status.textContent = '';
+        input.focus();
+      } catch (error) {
+        view.status.textContent = window.RoomPhoto.problem(error);
+      }
+    };
+    if (canPhoto) {
+      photoButton.hidden = false;
+      photoButton.addEventListener('click', () => photoInput.click());
+      photoInput.addEventListener('change', () => { pickPhoto(photoInput.files[0]); photoInput.value = ''; });
+      attach.querySelector('.pet-attach-remove').addEventListener('click', () => { showPhoto(null); input.focus(); });
+      input.addEventListener('paste', (event) => {
+        const file = window.RoomPhoto.firstImage(event.clipboardData?.files);
+        if (file) { event.preventDefault(); pickPhoto(file); }
+      });
+    }
+    // 대화의 사진은 누르면 커지고 다시 누르면 줄어든다
+    view.log.addEventListener('click', (event) => {
+      const picture = event.target.closest('.pet-photo');
+      if (picture) picture.classList.toggle('big');
+    });
+    const send = async (body, sent) => {
       // 서버가 잠들어 있으면 깨어나는 데 1분쯤 걸린다. 말이 사라진 것처럼 보이지 않게 알린다
       const slow = setTimeout(() => { view.status.textContent = '보내는 중… 1분쯤 걸릴 수 있어요.'; }, 1500);
       const sending = () => view.status.textContent.startsWith('보내는 중');
       try {
-        const response = await fetch(view.element.dataset.say, {
+        const request = window.RoomPhoto ? window.RoomPhoto.request(body, sent) : {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Room': '1' },
           body: new URLSearchParams({ body }),
           credentials: 'same-origin',
-        });
+        };
+        const response = await fetch(view.element.dataset.say, request);
         const result = await response.json().catch(() => ({}));
         clearTimeout(slow);
         if (response.ok) { receive(view, result); if (sending()) view.status.textContent = ''; }
-        else { view.status.textContent = result.message || '보내지 못했어요.'; giveBack(body); }
+        else { view.status.textContent = result.message || '보내지 못했어요.'; giveBack(body, sent); }
       } catch (error) {
         clearTimeout(slow);
         view.status.textContent = '연결이 끊겨 보내지 못했어요.';
-        giveBack(body);
+        giveBack(body, sent);
       }
     };
-    // 못 보낸 말은 입력칸 앞에 되돌려 둔다(그사이 쓴 말은 뒤에 남긴다)
-    const giveBack = (body) => { input.value = input.value.trim() ? `${body}\n${input.value}` : body; fit(); };
+    // 못 보낸 말과 사진은 입력칸에 되돌려 둔다(그사이 쓴 말은 뒤에 남기고, 새로 붙인 사진이 있으면 그것을 남긴다)
+    const giveBack = (body, sent) => {
+      if (body) { input.value = input.value.trim() ? `${body}\n${input.value}` : body; fit(); }
+      if (sent && !photo) showPhoto({ ...sent, preview: URL.createObjectURL(sent.blob) });
+    };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (composing) { input.addEventListener('compositionend', () => setTimeout(() => form.requestSubmit(), 0), { once: true }); return; }
       const body = input.value.trim();
-      if (!body) return;
+      const sent = photo ? { blob: photo.blob, width: photo.width, height: photo.height } : null;
+      if (!body && !sent) return;
       input.value = '';
       fit();
+      if (sent) showPhoto(null);
       view.status.textContent = '';
       pending += 1;
-      queue = queue.then(() => send(body)).finally(() => { pending -= 1; });
+      queue = queue.then(() => send(body, sent)).finally(() => { pending -= 1; });
       input.focus();
     });
   });

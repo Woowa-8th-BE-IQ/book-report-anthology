@@ -482,10 +482,7 @@
           const time = document.createElement('time');
           time.textContent = message.at;
           who.append(name, ' ', time);
-          const text = document.createElement('p');
-          text.textContent = message.body;
-          window.MentionMarkup?.decorate(text, document);
-          body.append(who, text, markButton(message));
+          fill(body, who, message);
           line.append(avatar, body);
           fragment.append(line);
         });
@@ -510,7 +507,7 @@
       if (reloading) return;
       reloading = true;
       const tryNow = () => {
-        if (input.value.trim() || pending > 0) return false;
+        if (input.value.trim() || pending > 0 || document.getElementById('talk-attach')?.hidden === false) return false;
         window.location.reload();
         return true;
       };
@@ -528,6 +525,26 @@
       try { sessionStorage.setItem(strangers, JSON.stringify([...met, id])); } catch (e) { return; }
       reloadWhenIdle();
     };
+
+    // 사진이 붙은 말이면 사진(새 탭으로 크게 여는 링크)을 돌려준다
+    const photoOf = (message) => {
+      if (!message.image || !window.RoomPhoto || !room.dataset.images) return null;
+      const link = document.createElement('a');
+      link.className = 'talk-photo';
+      link.href = `${room.dataset.images}${message.image.id}`;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.append(window.RoomPhoto.picture(room.dataset.images, message.image));
+      return link;
+    };
+    // 말 한 줄의 내용: 사진, 글(사진만 보냈으면 없다), 책갈피 단추
+    const fill = (body, who, message) => {
+      const text = document.createElement('p');
+      text.textContent = message.body;
+      window.MentionMarkup?.decorate(text, document);
+      body.append(...[who, photoOf(message), message.body ? text : null, markButton(message)].filter(Boolean));
+    };
+    const spoken = (message) => (window.RoomPhoto ? window.RoomPhoto.label(message) : message.body);
 
     // id 순서대로 제자리에 끼운다. 보통은 맨 끝이지만, 다시 붙어 놓친 말을 채울 때는 사이에 들어갈 수 있다.
     const place = (line, id) => {
@@ -573,18 +590,17 @@
       const time = document.createElement('time');
       time.textContent = message.at;
       who.append(name, ' ', time);
-      const text = document.createElement('p');
-      text.textContent = message.body;
-      window.MentionMarkup?.decorate(text, document);
-      body.append(who, text, markButton(message));
+      fill(body, who, message);
       line.append(avatar, body);
       place(line, message.id);
+      // 사진은 받아야 높이가 정해진다. 맨 아래를 보고 있었으면 다 받은 뒤에도 맨 아래에 둔다
+      if (stick) line.querySelector('.talk-photo img')?.addEventListener('load', toBottom, { once: true });
       if (stick) {
         toBottom();
       }
       typers.delete(message.contributorId);
       renderTypers();
-      showBubble(member, message.body, false);
+      showBubble(member, spoken(message), false);
       lookAt(member);
       markRead();
     };
@@ -842,39 +858,88 @@
     input.addEventListener('compositionstart', () => { composing = true; });
     input.addEventListener('compositionend', () => { composing = false; });
     let queue = Promise.resolve();
-    const giveBack = (body) => { input.value = input.value.trim() ? `${body}\n${input.value}` : body; fit(); };
-    const send = async (body) => {
+    // 보낼 사진: 단추로 고르거나, 입력칸에 붙여 넣거나, 대화창에 끌어다 놓는다. 한 번에 한 장.
+    const photoButton = document.getElementById('talk-photo');
+    const photoInput = document.getElementById('talk-photo-input');
+    const attach = document.getElementById('talk-attach');
+    const canPhoto = Boolean(window.RoomPhoto && room.dataset.images && photoButton && photoInput && attach);
+    let photo = null; // { blob, width, height, preview }
+    const showPhoto = (next) => {
+      if (photo) URL.revokeObjectURL(photo.preview);
+      photo = next;
+      attach.hidden = !photo;
+      input.required = !photo; // 사진만 보낼 때는 말이 없어도 된다
+      if (photo) attach.querySelector('img').src = photo.preview;
+    };
+    const pickPhoto = async (file) => {
+      if (!canPhoto || !file) return;
+      status.textContent = '사진을 준비하는 중…';
+      try {
+        const ready = await window.RoomPhoto.prepare(file);
+        showPhoto({ ...ready, preview: URL.createObjectURL(ready.blob) });
+        status.textContent = '';
+        input.focus();
+      } catch (error) {
+        status.textContent = window.RoomPhoto.problem(error);
+      }
+    };
+    if (canPhoto) {
+      photoButton.hidden = false;
+      photoButton.addEventListener('click', () => photoInput.click());
+      photoInput.addEventListener('change', () => { pickPhoto(photoInput.files[0]); photoInput.value = ''; });
+      attach.querySelector('.talk-attach-remove').addEventListener('click', () => { showPhoto(null); input.focus(); });
+      input.addEventListener('paste', (event) => {
+        const file = window.RoomPhoto.firstImage(event.clipboardData?.files);
+        if (file) { event.preventDefault(); pickPhoto(file); }
+      });
+      const dropZone = talk.closest('section') || talk;
+      dropZone.addEventListener('dragover', (event) => { if ([...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); });
+      dropZone.addEventListener('drop', (event) => {
+        const file = window.RoomPhoto.firstImage(event.dataTransfer?.files);
+        if (file) { event.preventDefault(); pickPhoto(file); }
+      });
+    }
+
+    // 못 보낸 말과 사진은 입력칸에 되돌려 둔다(그사이 새로 붙인 사진이 있으면 그것을 남긴다)
+    const giveBack = (body, sent) => {
+      if (body) { input.value = input.value.trim() ? `${body}\n${input.value}` : body; fit(); }
+      if (sent && !photo) showPhoto({ ...sent, preview: URL.createObjectURL(sent.blob) });
+    };
+    const send = async (body, sent) => {
       // 서버가 잠들어 있으면 깨어나는 데 1분쯤 걸린다. 말이 사라진 것처럼 보이지 않게 알린다
       const slow = setTimeout(() => { status.textContent = '보내는 중… 서버가 깨어나는 중이면 1분쯤 걸려요.'; }, 1500);
       const sending = () => status.textContent.startsWith('보내는 중');
       try {
-        const response = await fetch(room.dataset.say, {
+        const request = window.RoomPhoto ? window.RoomPhoto.request(body, sent) : {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Room': '1' },
           body: new URLSearchParams({ body }),
           credentials: 'same-origin',
-        });
+        };
+        const response = await fetch(room.dataset.say, request);
         const result = await response.json().catch(() => ({}));
         clearTimeout(slow);
         if (response.ok) { append(result); if (sending()) status.textContent = ''; } // 실시간 이벤트가 먼저 와도 id로 한 번만 붙는다
-        else { status.textContent = result.message || '보내지 못했어요. 잠시 후 다시 시도해 주세요.'; giveBack(body); }
+        else { status.textContent = result.message || '보내지 못했어요. 잠시 후 다시 시도해 주세요.'; giveBack(body, sent); }
       } catch (error) {
         clearTimeout(slow);
         status.textContent = '연결이 끊겨 보내지 못했어요.';
-        giveBack(body);
+        giveBack(body, sent);
       }
     };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (composing) { input.addEventListener('compositionend', () => setTimeout(() => form.requestSubmit(), 0), { once: true }); return; }
       const body = input.value.trim();
-      if (!body) return;
+      const sent = photo ? { blob: photo.blob, width: photo.width, height: photo.height } : null;
+      if (!body && !sent) return;
       input.value = '';
       fit();
+      if (sent) showPhoto(null);
       lastTyping = 0;
       status.textContent = '';
       pending += 1;
-      queue = queue.then(() => send(body)).finally(() => { pending -= 1; });
+      queue = queue.then(() => send(body, sent)).finally(() => { pending -= 1; });
       input.focus();
     });
   }

@@ -25,4 +25,21 @@ class RoomMessageTest {
         assertThatThrownBy(() -> RoomMessage.say(1L, 10L, "가".repeat(RoomMessage.BODY_MAX + 1), NOW))
                 .extracting("type").isEqualTo(ErrorType.RULE_VIOLATION);
     }
+
+    @Test
+    void 사진은_말_없이도_보낼_수_있다() {
+        RoomMessage.Picture picture = new RoomMessage.Picture(7L, 1280, 720);
+
+        RoomMessage alone = RoomMessage.show(1L, 10L, "  ", picture, NOW);
+        RoomMessage captioned = RoomMessage.show(1L, 10L, " 여기 좀 보세요 ", picture, NOW);
+
+        assertThat(alone.body()).isEmpty();
+        assertThat(alone.picture()).isEqualTo(picture);
+        assertThat(alone.readable()).isEqualTo("(사진)");
+        assertThat(captioned.body()).isEqualTo("여기 좀 보세요");
+        assertThat(captioned.readable()).isEqualTo("(사진) 여기 좀 보세요");
+        assertThat(RoomMessage.say(1L, 10L, "글만", NOW).readable()).isEqualTo("글만");
+        assertThatThrownBy(() -> RoomMessage.show(1L, 10L, "가".repeat(RoomMessage.BODY_MAX + 1), picture, NOW))
+                .extracting("type").isEqualTo(ErrorType.RULE_VIOLATION);
+    }
 }

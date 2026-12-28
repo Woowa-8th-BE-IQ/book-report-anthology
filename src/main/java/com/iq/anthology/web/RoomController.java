@@ -21,6 +21,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.iq.anthology.room.RoomImage;
+import java.time.Duration;
+import org.springframework.http.CacheControl;
+import org.springframework.web.multipart.MultipartFile;
 
 /** 모임방: 화면, 실시간 연결(SSE), 말하기, 쓰는 중. */
 @Controller
@@ -130,12 +134,47 @@ public class RoomController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> sayFromScript(@PathVariable String code,
                                                              @RequestParam(required = false) String body,
+                                                             @RequestParam(required = false) MultipartFile image,
+                                                             @RequestParam(defaultValue = "0") int width,
+                                                             @RequestParam(defaultValue = "0") int height,
                                                              HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(roomService.say(code, cookies.read(request, code), body).event());
+            String token = cookies.read(request, code);
+            if (image != null && !image.isEmpty()) {
+                // 사진을 붙여 보낼 때(multipart). 말은 없어도 된다
+                return ResponseEntity.ok(roomService.show(code, token, body, bytesOf(image), width, height).event());
+            }
+            return ResponseEntity.ok(roomService.say(code, token, body).event());
         } catch (DomainException e) {
             return ResponseEntity.status(e.type().status()).body(Map.of("message", e.getMessage()));
         }
+    }
+
+    private static byte[] bytesOf(MultipartFile image) {
+        if (image.getSize() > RoomImage.MAX_BYTES) {
+            throw DomainException.rule("사진이 너무 커요. (최대 " + RoomImage.MAX_BYTES / 1000 + "KB)");
+        }
+        try {
+            return image.getBytes();
+        } catch (java.io.IOException e) {
+            throw DomainException.rule("사진을 읽을 수 없어요. 다시 보내 주세요.");
+        }
+    }
+
+    /**
+     * 모임방 사진 한 장. 참여한 사람만 본다. 사진은 바뀌지 않으므로 브라우저가 오래 들고 있게 하되,
+     * 중간 서버(CDN)는 들고 있지 못하게 private으로 내린다.
+     */
+    @GetMapping("/anthologies/{code}/room/images/{imageId}")
+    @ResponseBody
+    public ResponseEntity<byte[]> image(@PathVariable String code, @PathVariable Long imageId,
+                                        HttpServletRequest request) {
+        RoomImage image = roomService.image(code, cookies.read(request, code), imageId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(RoomImage.CONTENT_TYPE))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(image.content());
     }
 
     /** 이전 대화 더 보기: before보다 오래된 말을 JSON으로. */

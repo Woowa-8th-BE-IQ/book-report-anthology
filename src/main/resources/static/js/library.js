@@ -882,7 +882,7 @@
       const data = parse(event);
       if (!data) return;
       const person = people.get(Number(data.contributorId));
-      if (person) bubble(person, data.body || '');
+      if (person) bubble(person, data.body || (data.image ? '(사진)' : ''));
       else say(`모임방 · ${faceOf(data.contributorId)?.dataset.name || '누군가'}: ${(data.body || '').slice(0, 40)}`);
     });
     source.addEventListener('avatar', (event) => {

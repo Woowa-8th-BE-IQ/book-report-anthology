@@ -3,17 +3,20 @@ package com.iq.anthology.web;
 import static com.iq.anthology.Fixtures.LONG_BODY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.iq.anthology.essay.Essay;
+import com.iq.anthology.room.RoomImage;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -24,6 +27,10 @@ class AnthologyFlowTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private com.iq.anthology.room.RoomImageRepository roomImages;
+    @Autowired
+    private com.iq.anthology.anthology.AnthologyService anthologyService;
 
     @Test
     void 첫_화면_탭_이름은_서비스_이름이_먼저다() throws Exception {
@@ -535,5 +542,105 @@ class AnthologyFlowTest {
                 .andReturn().getFlashMap().get("essayForm");
         assertThat(clipped.getBody()).hasSize(Essay.BODY_MAX * 2);
         assertThat(clipped.getQuote()).hasSize(Essay.QUOTE_MAX * 2);
+    }
+
+    @Test
+    void 모임방에_사진을_보내고_참여한_사람만_본다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "사진 문집").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+        Cookie potato = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 9, 8, 7, (byte) 0xFF, (byte) 0xD9};
+
+        // 감자가 사진에 말을 곁들여 보낸다
+        String sent = mvc.perform(multipart("/anthologies/{code}/room/messages", code)
+                        .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", jpeg))
+                        .param("body", "표지가 예뻐요").param("width", "640").param("height", "480")
+                        .header("X-Room", "1").cookie(potato))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(sent).contains("\"body\":\"표지가 예뻐요\"").contains("\"width\":640").contains("\"height\":480");
+        String imageId = sent.replaceAll(".*\"image\":\\{[^}]*\"id\":(\\d+).*", "$1");
+        String imageUrl = "/anthologies/" + code + "/room/images/" + imageId;
+        // 말 없이 사진만 보내도 된다
+        mvc.perform(multipart("/anthologies/{code}/room/messages", code)
+                        .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", jpeg))
+                        .param("width", "10").param("height", "10").header("X-Room", "1").cookie(editor))
+                .andExpect(status().isOk());
+
+        // 참여한 사람은 사진을 받는다. 브라우저만 오래 들고 있고 중간 서버는 들고 있지 못한다
+        mvc.perform(get(imageUrl).cookie(editor))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("private")))
+                .andExpect(content().bytes(jpeg));
+        // 참여하지 않은 사람과 다른 문집의 사람은 받지 못한다
+        mvc.perform(get(imageUrl)).andExpect(status().isForbidden());
+        MvcResult other = mvc.perform(post("/anthologies")
+                        .param("title", "남의 문집").param("bookTitle", "데미안").param("nickname", "남"))
+                .andReturn();
+        String otherLocation = other.getResponse().getRedirectedUrl();
+        String otherCode = otherLocation.substring(otherLocation.lastIndexOf('/') + 1);
+        mvc.perform(get("/anthologies/{code}/room/images/{id}", otherCode, imageId)
+                        .cookie(other.getResponse().getCookie("ab_" + otherCode)))
+                .andExpect(status().isNotFound());
+
+        // 방 화면과 이전 대화에도 사진이 실린다
+        assertThat(mvc.perform(get("/anthologies/{code}/room", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).contains("src=\"" + imageUrl + "\"").contains("표지가 예뻐요");
+        assertThat(mvc.perform(get("/anthologies/{code}/room/messages", code).cookie(editor)
+                        .header("Accept", "application/json")).andReturn().getResponse().getContentAsString())
+                .contains("\"image\":{").contains("\"id\":" + imageId);
+
+        // 사진이 아닌 파일, 참여하지 않은 사람의 사진은 받지 않는다
+        mvc.perform(multipart("/anthologies/{code}/room/messages", code)
+                        .file(new MockMultipartFile("image", "x.svg", "image/svg+xml", "<svg/>".getBytes()))
+                        .param("width", "10").param("height", "10").header("X-Room", "1").cookie(editor))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(multipart("/anthologies/{code}/room/messages", code)
+                        .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", jpeg))
+                        .param("width", "10").param("height", "10").header("X-Room", "1"))
+                .andExpect(status().isForbidden());
+
+        // 내보낸 사람의 사진은 함께 지운다
+        String editorView = mvc.perform(get("/anthologies/{code}", code).cookie(editor))
+                .andReturn().getResponse().getContentAsString();
+        String potatoId = editorView.replaceAll("(?s).*contributors/(\\d+)/remove.*", "$1");
+        mvc.perform(post("/anthologies/{code}/contributors/{id}/remove", code, potatoId).cookie(editor))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get(imageUrl).cookie(editor)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 모임방_사진은_문집마다_보관_한도가_있다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "사진 한도").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, (byte) 0xFF, (byte) 0xD9};
+        var anthology = anthologyService.get(code);
+        for (int i = 0; i < RoomImage.MAX_PER_ANTHOLOGY; i++) {
+            roomImages.save(RoomImage.of(anthology.id(), anthology.editor().id(), jpeg, 10, 10,
+                    java.time.LocalDateTime.now()));
+        }
+
+        // 한도가 찬 문집은 사진을 더 받지 않는다. 글은 그대로 보낼 수 있다
+        String refused = mvc.perform(multipart("/anthologies/{code}/room/messages", code)
+                        .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", jpeg))
+                        .param("width", "10").param("height", "10").header("X-Room", "1").cookie(editor))
+                .andExpect(status().isUnprocessableEntity())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(refused).contains("최대 " + RoomImage.MAX_PER_ANTHOLOGY + "장");
+        assertThat(roomImages.countByAnthology(anthology.id())).isEqualTo(RoomImage.MAX_PER_ANTHOLOGY);
+        mvc.perform(post("/anthologies/{code}/room/messages", code).cookie(editor).header("X-Room", "1")
+                        .param("body", "글은 보낼 수 있어요"))
+                .andExpect(status().isOk());
     }
 }

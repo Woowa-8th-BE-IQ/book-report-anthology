@@ -113,6 +113,7 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | GET | `/anthologies/{code}/room/stream` | 모임방 실시간 연결 (SSE) |
 | POST | `/anthologies/{code}/room/messages` | 말하기. `X-Room` 헤더면 JSON, 아니면 PRG |
 | POST | `/anthologies/{code}/room/typing` | 쓰는 중 알리기 (저장 안 함) |
+| GET | `/anthologies/{code}/room/images/{id}` | 모임방 사진 한 장 (참여자만) |
 | POST | `/anthologies/{code}/room/position` | 내 아바타 자리 옮기기 (저장 안 함) |
 | GET | `/anthologies/{code}/room/messages?before=말 id` | 이전 대화 더 보기 (JSON, 80개씩) |
 | POST | `/anthologies/{code}/room/messages/{id}/bookmark` | 책갈피 남기기·거두기 (JSON) |
@@ -194,6 +195,12 @@ OpenPDF로 A5(148×210mm) PDF를 만든다. 부크크, 교보문고 바로출판
 - 실시간은 SSE. `RoomHub`가 서버 메모리에 연결을 들고 `hello`·`presence`·`message`·`typing`을 보낸다.
 - 20초마다 `ping` 이벤트로 프록시가 연결을 끊지 않게 하고, 끊긴 연결을 걸러 낸다. 연결은 15분마다 새로 붙는다(EventSource가 자동으로).
 - 전송은 연결마다 줄(최대 256개)을 세워 전용 스레드가 비운다. 말한 사람의 요청 스레드는 줄에 넣기만 하고 돌아온다. 받지 못하는 연결 하나가 방 전체를 붙잡지 않고, 줄이 넘치면 그 연결만 끊는다.
+- 사진도 보낼 수 있다. 말을 보내는 주소에 multipart로 사진(`image`)과 크기(`width`·`height`)를 함께 보내고, 말은 없어도 된다.
+  - 서버에 파일을 둘 곳이 없어 DB(`room_image.content`, BYTEA)에 둔다. 말에는 사진의 id와 크기만 둔다(`room_message.image_*`).
+  - 보내는 화면(`room-photo.js`)이 긴 변 1280px 안의 JPEG로 다시 그려 보낸다(400KB 안으로. 촬영 위치 같은 부가 정보도 빠진다). 서버는 JPEG만, 한 장 600KB까지만 받는다.
+  - 보관 한도: 문집마다 300장, 서비스 전체 300MB(`RoomImage`). 넘으면 사진만 거절하고 글은 그대로 보낸다.
+  - 사진은 참여자에게만 내리고, 브라우저만 오래 들고 있게 한다(`Cache-Control: private, immutable`). 내보낸 사람의 사진은 말과 함께 지운다.
+  - 책(EPUB·PDF)과 책갈피 모음에는 사진 대신 "(사진)"이라고 적는다.
 - 화면은 `room-stream.js`로 붙는다. 다시 붙으려다 200이 아닌 답을 받아 EventSource가 닫히거나 `ping`이 70초 넘게 없으면 연결을 새로 만들고, 붙을 때마다(처음 붙을 때도) 최근 대화를 받아 놓친 말을 채운다. 화면의 가장 오래된 말보다 새것 가운데 없는 것만 id 순서대로 끼우고, 한 번에 받는 개수보다 많이 놓쳤으면 더 거슬러 받는다. 다른 화면으로 넘어가면 연결을 놓고, 뒤로 가기로 되살아나면 다시 붙는다.
 - 말은 1~500자, DB에 남는다. 방에 들어오면 최근 160개(펫은 60개)를 보여 준다. 마감 뒤에도 열려 있다.
 - 서버가 한 대라는 전제다. 여러 대로 늘리면 Redis pub/sub 같은 중계가 필요하다.
