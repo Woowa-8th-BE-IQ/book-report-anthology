@@ -4899,7 +4899,8 @@ function start() {
     renderPeople();
   };
   const connect = () => {
-    const source = new EventSource(root.dataset.stream);
+    // 끊기면 스스로 다시 붙는 연결(room-stream.js). 2D 서고·모임방·펫과 같다.
+    const source = window.RoomStream ? window.RoomStream.open(root.dataset.stream) : new EventSource(root.dataset.stream);
     const parse = (event) => { try { return JSON.parse(event.data); } catch (e) { return null; } };
     source.addEventListener('hello', (event) => { const data = parse(event); if (data && data.library) applyLibrary(data.library); sendSpot(true); });
     source.addEventListener('library', (event) => { const data = parse(event); if (data) applyLibrary(data); });

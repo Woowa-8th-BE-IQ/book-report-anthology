@@ -546,7 +546,15 @@
     text.textContent = message.body;
     window.MentionMarkup?.decorate(text, view.element);
     line.append(whoOf(view, message.contributorId), name, text, markButton(message));
-    view.log.append(line);
+    // id 순서대로 제자리에 끼운다. 보통은 맨 끝이지만, 다시 붙어 놓친 말을 채울 때는 사이에 들어갈 수 있다.
+    const lines = view.log.querySelectorAll('.pet-line[data-id]');
+    let after = null;
+    for (let i = lines.length - 1; i >= 0 && !after; i -= 1) {
+      if (Number(lines[i].dataset.id) < message.id) after = lines[i];
+    }
+    if (!lines.length || after === lines[lines.length - 1]) view.log.append(line);
+    else if (after) after.after(line);
+    else lines[0].before(line);
     while (view.log.querySelectorAll('.pet-line').length > 400) view.log.querySelector('.pet-line').remove();
     if (view.code === selected) scrollLog(view);
   };
@@ -684,9 +692,10 @@
   };
 
   // 서버가 새로 배포되면(다시 붙은 연결의 판이 다르면) 화면을 새로 고친다.
-  // 쓰던 말이 있거나 메뉴·캐릭터 고르기를 보고 있으면 끝날 때까지 기다린다.
+  // 쓰던 말·보내는 중인 말이 있거나 메뉴·캐릭터 고르기를 보고 있으면 끝날 때까지 기다린다.
   let refreshing = null;
-  const busy = () => !menu.hidden || !dresser.hidden || !creator.hidden || !soundPanel.hidden
+  let pending = 0;
+  const busy = () => pending > 0 || !menu.hidden || !dresser.hidden || !creator.hidden || !soundPanel.hidden
     || [...views.values()].some((view) => view.element.querySelector('.pet-form textarea')?.value.trim());
   function refreshWhenIdle() {
     if (refreshing) return;
@@ -704,14 +713,18 @@
   }
 
   views.forEach((view) => {
-    // 다시 붙으면 끊긴 사이에 놓친 말을 채운다(최근 대화를 받아 아직 없는 것만 붙인다)
+    // 붙을 때마다(처음 붙을 때와 다시 붙을 때) 그사이 놓친 말을 채운다. 화면의 가장 오래된 말보다 새것만 본다.
+    // (펫은 최근 60개만 그린다. 그보다 오래된 말까지 새 말로 받으면 옛 대화가 맨 아래에 다시 붙는다)
+    let catching = false;
     const catchUp = async () => {
+      if (catching) return;
+      catching = true;
       try {
-        const response = await fetch(view.element.dataset.say, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-        if (!response.ok) return;
-        const result = await response.json();
-        (result.messages || []).forEach((message) => receive(view, message));
-      } catch (error) { /* 다음에 다시 붙을 때 채운다 */ }
+        const floor = view.seen.size ? Math.min(...view.seen) : 0;
+        (await window.RoomStream.missed(view.element.dataset.say, floor, (id) => view.seen.has(id))).forEach((message) => receive(view, message));
+      } catch (error) { /* 다음에 붙을 때 채운다 */ } finally {
+        catching = false;
+      }
     };
     const source = window.RoomStream.open(view.element.dataset.stream, {
       onDown: () => { view.status.textContent = '다시 연결하는 중…'; },
@@ -807,7 +820,8 @@
       input.value = '';
       fit();
       view.status.textContent = '';
-      queue = queue.then(() => send(body));
+      pending += 1;
+      queue = queue.then(() => send(body)).finally(() => { pending -= 1; });
       input.focus();
     });
   });
