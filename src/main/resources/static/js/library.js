@@ -865,7 +865,7 @@
     renderPeople();
   };
   const connect = () => {
-    const source = new EventSource(root.dataset.stream);
+    const source = window.RoomStream.open(root.dataset.stream);
     const parse = (event) => { try { return JSON.parse(event.data); } catch (e) { return null; } };
     source.addEventListener('hello', (event) => {
       const data = parse(event);

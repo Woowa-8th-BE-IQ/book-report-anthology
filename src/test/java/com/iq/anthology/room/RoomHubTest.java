@@ -113,4 +113,36 @@ class RoomHubTest {
         assertThat(hub.inLibrary(1L)).containsExactly(10L);
         assertThat(hub.librarySpotsOf(1L)).doesNotContainKey(11L);
     }
+    @Test
+    void 받지_못하는_연결은_말하는_사람을_붙잡지_않고_줄이_넘치면_끊긴다() {
+        // 전송 스레드가 영영 돌지 않는 상황: 연결 하나가 막혀 아무것도 빠져나가지 못한다
+        RoomHub stuck = new RoomHub(task -> { });
+        java.util.List<Long> left = new java.util.ArrayList<>();
+        stuck.onLeave((anthologyId, contributorId) -> left.add(contributorId));
+        stuck.join(1L, 10L);
+
+        for (int i = 0; i <= RoomHub.OUTBOX_MAX; i++) {
+            stuck.broadcast(1L, "message", java.util.Map.of("id", i)); // 막히지 않고 바로 돌아온다
+        }
+
+        assertThat(stuck.online(1L)).isEmpty();
+        assertThat(left).containsExactly(10L);
+    }
+
+    @Test
+    void 한_연결로_나가는_이벤트는_보낸_순서대로_하나씩_비운다() {
+        java.util.List<Runnable> tasks = new java.util.ArrayList<>();
+        RoomHub queued = new RoomHub(tasks::add);
+        queued.join(1L, 10L);
+        queued.broadcast(1L, "message", java.util.Map.of("id", 1));
+        queued.broadcast(1L, "message", java.util.Map.of("id", 2));
+
+        assertThat(tasks).hasSize(1); // 비우는 일은 연결마다 하나만 돈다
+
+        tasks.get(0).run();
+        queued.broadcast(1L, "message", java.util.Map.of("id", 3));
+
+        assertThat(tasks).hasSize(2); // 다 비운 뒤에 온 것은 새로 잡는다
+        assertThat(queued.online(1L)).containsExactly(10L);
+    }
 }

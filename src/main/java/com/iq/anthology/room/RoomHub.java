@@ -6,8 +6,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -23,6 +28,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class RoomHub {
 
     static final Duration CONNECTION_TTL = Duration.ofMinutes(15);
+    /** 한 연결에 밀려 있을 수 있는 이벤트 수. 넘치면 받지 못하는 연결로 보고 끊는다(브라우저가 다시 붙는다). */
+    static final int OUTBOX_MAX = 256;
 
     /**
      * 지금 떠 있는 서버 판. 배포하면 바뀐다(Render는 커밋을, 그 밖에서는 켠 시각을 쓴다).
@@ -38,6 +45,23 @@ public class RoomHub {
     /** 꼬깃 서고(문집마다 하나 있는 넓은 공간) 안의 자리·앉은 곳·상태. 모임방 자리와 따로 둔다. 저장하지 않는다. */
     private final Map<Long, Map<Long, Spot>> librarySpots = new ConcurrentHashMap<>();
     private volatile java.util.function.BiConsumer<Long, Long> leaveListener = (anthologyId, contributorId) -> { };
+    /**
+     * 실제 전송을 맡는 스레드. 말한 사람의 요청 스레드나 하트비트 스레드에서 직접 쓰지 않는다.
+     * 받지 못하는 연결 하나(잠든 노트북 등)에 쓰다가 막히면 그 연결의 전송만 멈추고 나머지는 그대로 흐른다.
+     */
+    private final Executor senders;
+
+    public RoomHub() {
+        this(Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "room-send");
+            thread.setDaemon(true);
+            return thread;
+        }));
+    }
+
+    RoomHub(Executor senders) {
+        this.senders = senders;
+    }
 
     /** 한 사람의 마지막 연결이 끊길 때 불린다(마지막 접속 기록용). */
     public void onLeave(java.util.function.BiConsumer<Long, Long> listener) {
@@ -55,7 +79,7 @@ public class RoomHub {
      */
     public SseEmitter join(Long anthologyId, Long contributorId, boolean library) {
         SseEmitter emitter = new SseEmitter(CONNECTION_TTL.toMillis());
-        Connection connection = new Connection(contributorId, emitter, library);
+        Connection connection = new Connection(contributorId, emitter, library, new Outbox());
         List<Connection> room = rooms.computeIfAbsent(anthologyId, id -> new CopyOnWriteArrayList<>());
         room.add(connection);
         Runnable leave = () -> leave(anthologyId, connection);
@@ -168,27 +192,72 @@ public class RoomHub {
                 });
     }
 
-    /** 프록시가 조용한 연결을 끊지 않도록 20초마다 빈 신호를 보낸다. 끊긴 연결도 이때 걸러진다. */
+    /**
+     * 프록시가 조용한 연결을 끊지 않도록 20초마다 신호를 보낸다. 끊긴 연결도 이때 걸러진다.
+     * 화면은 이 "ping"이 한동안 오지 않으면 연결이 죽은 것으로 보고 새로 붙는다.
+     */
     @Scheduled(fixedDelay = 20_000)
     public void heartbeat() {
-        rooms.forEach((anthologyId, room) -> room.forEach(connection -> {
-            try {
-                synchronized (connection) {
-                    connection.emitter().send(SseEmitter.event().comment("keep-alive"));
-                }
-            } catch (IOException | IllegalStateException e) {
-                leave(anthologyId, connection);
-            }
-        }));
+        rooms.forEach((anthologyId, room) -> room.forEach(connection ->
+                enqueue(anthologyId, connection, SseEmitter.event().name("ping").data("1"))));
     }
 
     private void send(Long anthologyId, Connection connection, String event, Object data) {
-        try {
-            synchronized (connection) {
-                connection.emitter().send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
+        enqueue(anthologyId, connection, SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
+    }
+
+    /** 보낼 것을 연결의 줄에 세우기만 하고 바로 돌아온다. 줄이 넘치면 받지 못하는 연결이라 끊는다. */
+    private void enqueue(Long anthologyId, Connection connection, SseEmitter.SseEventBuilder event) {
+        Outbox outbox = connection.outbox();
+        if (!outbox.events.offer(event)) {
+            drop(anthologyId, connection);
+            return;
+        }
+        if (outbox.draining.compareAndSet(false, true)) {
+            try {
+                senders.execute(() -> drain(anthologyId, connection));
+            } catch (RuntimeException e) {
+                outbox.draining.set(false);
+                drop(anthologyId, connection);
             }
-        } catch (IOException | IllegalStateException e) {
-            leave(anthologyId, connection);
+        }
+    }
+
+    /** 한 연결의 줄을 차례대로 비운다. 한 연결에는 한 번에 한 스레드만 쓴다(순서가 지켜진다). */
+    private void drain(Long anthologyId, Connection connection) {
+        Outbox outbox = connection.outbox();
+        do {
+            try {
+                SseEmitter.SseEventBuilder event;
+                while ((event = outbox.events.poll()) != null) {
+                    connection.emitter().send(event);
+                }
+            } catch (IOException | RuntimeException e) {
+                outbox.events.clear();
+                outbox.draining.set(false);
+                leave(anthologyId, connection);
+                return;
+            }
+            outbox.draining.set(false);
+            // 비우고 깃발을 내리는 사이에 새로 들어온 것이 있으면 다시 잡는다
+        } while (!outbox.events.isEmpty() && outbox.draining.compareAndSet(false, true));
+    }
+
+    /** 받지 못하는 연결을 방에서 빼고 닫는다. */
+    private void drop(Long anthologyId, Connection connection) {
+        connection.outbox().events.clear();
+        leave(anthologyId, connection);
+        // 닫는 일도 부른 쪽에서 하지 않는다. 그 연결에 쓰다가 막힌 스레드가 잠금을 쥐고 있으면 닫기도 함께 기다린다
+        try {
+            senders.execute(() -> {
+                try {
+                    connection.emitter().complete();
+                } catch (RuntimeException ignored) {
+                    // 이미 닫힌 연결
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // 전송 스레드를 더 만들 수 없다. 연결은 이미 방에서 뺐다
         }
     }
 
@@ -230,7 +299,13 @@ public class RoomHub {
     }
 
     /** library: 꼬깃 서고 화면에서 붙은 연결인가. */
-    private record Connection(Long contributorId, SseEmitter emitter, boolean library) {
+    private record Connection(Long contributorId, SseEmitter emitter, boolean library, Outbox outbox) {
+    }
+
+    /** 한 연결로 나갈 이벤트의 줄. draining이 참이면 어떤 스레드가 비우는 중이다. */
+    private static final class Outbox {
+        private final BlockingQueue<SseEmitter.SseEventBuilder> events = new LinkedBlockingQueue<>(OUTBOX_MAX);
+        private final AtomicBoolean draining = new AtomicBoolean();
     }
 
     /**
