@@ -11,8 +11,8 @@ process.on('uncaughtException', (error) => console.error('펫 오류', error));
 const BASE = new URL(process.env.PET_BASE_URL || 'https://book-report-anthology.onrender.com');
 const SIZE = { collapsed: { width: 260, height: 300 }, expanded: { width: 340, height: 560 } };
 const WALK_SPEED = 70; // px/s
-// 창 안에서 아바타가 차지하는 띠의 높이(아바타 92 + 여백 6). 보통은 창 맨 아래, 뒤집히면 맨 위에 있다.
-const ZONE = 98;
+// 창 안에서 아바타가 차지하는 띠의 높이(아바타 56 + 여백 6). 보통은 창 맨 아래, 뒤집히면 맨 위에 있다.
+const ZONE = 62;
 
 let pet = null;
 let setup = null;

@@ -25,7 +25,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 10px 6px; box-sizing: border-box; }
 
 /* 아바타 */
-.pet-avatar { position: relative; width: 92px; height: 92px; padding: 0; border: 0; background: none; cursor: grab; flex: none; outline: none; }
+.pet-avatar { position: relative; width: 56px; height: 56px; padding: 0; border: 0; background: none; cursor: grab; flex: none; outline: none; }
 .pet-avatar:active { cursor: grabbing; }
 .pet-avatar:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 50%; }
 .pet-face { display: block; width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgba(26,18,8,.22)); }
@@ -36,7 +36,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-avatar.facing-left .pet-face .glyph { transform: scaleX(-1); transform-box: fill-box; transform-origin: center; }
 .pet-avatar.walking .pet-face { animation: hop .34s ease-in-out infinite; }
 .pet-avatar.excited .pet-face { animation: jump .55s ease-out 2; }
-.pet-badge { position: absolute; top: 2px; right: 2px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--card); }
+.pet-badge { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--card); }
 .pet-badge[hidden] { display: none; }
 @keyframes breathe { 50% { transform: scale(1.025, .975); } }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
@@ -67,7 +67,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-update.done { border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--card)); }
 .pet-update.done b { color: var(--good); }
 .pet-update.done .update-icon { color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--card)); }
-.pet-avatar.has-update::after { content: ""; position: absolute; top: 6px; left: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); animation: ping 1.6s ease-out infinite; }
+.pet-avatar.has-update::after { content: ""; position: absolute; top: 0; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); animation: ping 1.6s ease-out infinite; }
 @keyframes ping { 0% { box-shadow: 0 0 0 2px var(--card), 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 2px var(--card), 0 0 0 12px transparent; } }
 .pet-update .u-actions .u-now { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .pet-update .update-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }
@@ -138,7 +138,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-status:empty { display: none; }
 
 /* 우클릭 메뉴 */
-.pet-menu { position: absolute; bottom: 104px; left: 50%; transform: translateX(-50%); z-index: 5; width: 200px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(26,18,8,.22); animation: bubble-in .15s ease-out; }
+.pet-menu { position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%); z-index: 5; width: 200px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(26,18,8,.22); animation: bubble-in .15s ease-out; }
 .pet-menu[hidden] { display: none; }
 /* 선 아이콘 */
 .i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -291,7 +291,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-music.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 
 /* 듣는 중: 아바타 옆에 작은 음표가 둥실 */
-.pet-listening { position: absolute; top: 4px; left: 2px; display: none; color: var(--accent); pointer-events: none; }
+.pet-listening { position: absolute; top: -4px; left: -8px; display: none; color: var(--accent); pointer-events: none; }
 .pet-listening .i { width: 16px; height: 16px; }
 .pet-avatar.listening .pet-listening { display: block; animation: note-float 2.4s ease-in-out infinite; }
 @keyframes note-float { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .65; } 50% { transform: translateY(-6px) rotate(8deg); opacity: 1; } }
@@ -325,7 +325,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 
 /* 화면 위쪽에 있을 때(앱이 알려 준다): 아바타가 위, 말풍선·대화창·메뉴는 아래로 */
 .pet-stage.flip { flex-direction: column-reverse; justify-content: flex-end; padding: 6px 10px 0; }
-.pet-stage.flip .pet-menu { bottom: auto; top: 104px; }
+.pet-stage.flip .pet-menu { bottom: auto; top: 68px; }
 
 /* ───────── 꼬깃단 걸음걸이(켜면, html[data-gait=on]): 캐릭터마다 성격대로 걷는다. 끄면 모두 같은 콩콩 걸음. --dir은 바라보는 쪽(오른쪽 1, 왼쪽 -1) ───────── */
 .pet-avatar { --dir: 1; }
