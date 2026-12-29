@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+  <title>덕후감 펫 업데이트</title>
+  <style>
+    :root { --paper: #F6F1E9; --card: #FFFDF8; --ink: #1A1208; --soft: #4A3020; --line: #D8C9B4; --accent: #B8571A; }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #16110C; --card: #211913; --ink: #F1E7D8; --soft: #D9C7AF; --line: #3B2F24; --accent: #E38544; }
+    }
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); user-select: none; }
+    .box { box-sizing: border-box; height: calc(100% - 16px); margin: 8px; padding: 16px 18px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 6px 18px rgba(0,0,0,.22); display: flex; flex-direction: column; -webkit-app-region: drag; }
+    h1 { margin: 0 0 4px; font-size: 15px; }
+    p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--soft); }
+    .acts { margin-top: auto; display: flex; gap: 8px; -webkit-app-region: no-drag; }
+    button { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.now { flex: 1.5; background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button[disabled] { opacity: .6; cursor: default; }
+  </style>
+  <script src="update.js" defer></script>
+</head>
+<body>
+  <div class="box" role="alertdialog" aria-labelledby="title" aria-describedby="text">
+    <h1 id="title">새 버전이 준비됐어요</h1>
+    <p id="text">업데이트하면 펫이 잠깐 꺼졌다가 새 버전으로 다시 켜져요.</p>
+    <div class="acts">
+      <button type="button" id="later">나중에</button>
+      <button type="button" class="now" id="now">지금 업데이트</button>
+    </div>
+  </div>
+</body>
+</html>
