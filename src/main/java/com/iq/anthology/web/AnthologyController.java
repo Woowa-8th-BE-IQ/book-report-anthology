@@ -388,6 +388,9 @@ public class AnthologyController extends FormSupport {
         if ("library".equals(to)) { // 펫에서 꼬깃 서고를 열 때: 브라우저에 아직 이 문집이 없어도 바로 들어간다
             return "redirect:/anthologies/" + anthology.code() + "/library";
         }
+        if ("bookmarks".equals(to)) { // 펫 설정에서 책갈피 모음을 열 때
+            return "redirect:/anthologies/" + anthology.code() + "/room/bookmarks";
+        }
         if ("room".equals(to)) { // 펫 설정에서 모임방을 열 때
             return "redirect:/anthologies/" + anthology.code() + "/room";
         }

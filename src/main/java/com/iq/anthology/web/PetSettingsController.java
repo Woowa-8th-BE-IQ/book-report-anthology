@@ -113,7 +113,7 @@ public class PetSettingsController {
     /** 설정 화면의 문집 한 칸. */
     public record Place(Long anthologyId, String code, String title, String book, boolean closed, String due,
                         Person me, List<Person> members, String inviteUrl, String personalUrl, String roomUrl,
-                        String homeUrl) {
+                        String homeUrl, String libraryUrl, String bookmarksUrl) {
 
         static Place of(Anthology anthology, Contributor me, String base) {
             List<Person> members = anthology.contributors().stream()
@@ -126,7 +126,7 @@ public class PetSettingsController {
                     Person.of(me, true), members,
                     base + "/anthologies/" + anthology.code(), personal,
                     // 브라우저에는 이 문집의 출입증이 없을 수 있어 개인 링크를 거쳐 들어간다
-                    personal + "?to=room", personal);
+                    personal + "?to=room", personal, personal + "?to=library", personal + "?to=bookmarks");
         }
 
         /** 스스로 나갈 수 있는가(모집 중이고 엮은이가 아닐 때). */

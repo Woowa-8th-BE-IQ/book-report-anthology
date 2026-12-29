@@ -64,6 +64,8 @@
         <div class="actions">
           <a class="btn" th:href="${place.roomUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>모임방 열기</a>
           <a class="btn" th:href="${place.homeUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>문집 화면 열기</a>
+          <a class="btn" th:href="${place.libraryUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>꼬깃 서고 가기</a>
+          <a class="btn" th:href="${place.bookmarksUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>책갈피 모음</a>
           <button type="button" class="btn" th:attr="data-copy=${place.inviteUrl()}" data-done="초대 링크를 복사했어요"><svg class="i"><use href="#s-copy"/></svg>초대 링크 복사</button>
           <button type="button" class="btn" th:attr="data-copy=${place.personalUrl()}" data-done="내 개인 링크를 복사했어요. 남에게 주면 안 돼요"><svg class="i"><use href="#s-copy"/></svg>내 개인 링크 복사</button>
         </div>

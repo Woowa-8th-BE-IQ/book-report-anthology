@@ -188,9 +188,79 @@
     }
   };
   document.querySelector('[data-pet="collapse"]').addEventListener('click', () => expand(false));
-  document.querySelectorAll('.pet-tab[data-tab]').forEach((tab) => {
-    tab.addEventListener('click', () => select(tab.dataset.tab));
+  // ───────── 탭: 누르면 그 문집, 끌면 순서 바꾸기 ─────────
+  // 순서는 이 펫에만 기억한다(서버는 만든 순서로 준다). 우클릭 메뉴의 문집 목록도 같은 순서로 맞춘다.
+  const tabBar = document.querySelector('.pet-tabs');
+  const tabAdd = tabBar.querySelector('.pet-tab-add');
+  const ORDER_KEY = 'pet-tab-order';
+  const tabsNow = () => [...tabBar.querySelectorAll('.pet-tab[data-tab]')];
+  const applyOrder = (codes) => {
+    const group = menu.querySelector('.pet-menu-group');
+    const rest = tabsNow().map((tab) => tab.dataset.tab).filter((code) => !codes.includes(code)); // 새로 생긴 문집은 뒤에
+    [...codes, ...rest].forEach((code) => {
+      const tab = tabBar.querySelector(`.pet-tab[data-tab="${CSS.escape(code)}"]`);
+      if (tab) tabBar.insertBefore(tab, tabAdd);
+      const item = group?.querySelector(`[data-code="${CSS.escape(code)}"]`);
+      if (item) group.append(item);
+    });
+  };
+  try { const saved = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); if (Array.isArray(saved)) applyOrder(saved.map(String)); } catch (e) { /* 저장된 순서가 없거나 깨졌으면 그대로 */ }
+  const showTab = (code) => views.get(code)?.tab?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+
+  let dragTab = null;
+  let justDragged = false;
+  tabBar.addEventListener('pointerdown', (event) => {
+    const tab = event.target.closest('.pet-tab[data-tab]');
+    if (!tab || event.button !== 0) return;
+    dragTab = { tab, x: event.clientX, id: event.pointerId, moved: false };
   });
+  tabBar.addEventListener('pointermove', (event) => {
+    if (!dragTab) return;
+    if (!dragTab.moved) {
+      if (Math.abs(event.clientX - dragTab.x) < 6) return; // 살짝 흔들린 건 누른 것으로 본다
+      dragTab.moved = true;
+      dragTab.tab.classList.add('dragging');
+      tabBar.setPointerCapture(dragTab.id);
+    }
+    // 커서가 옆 탭의 한가운데를 넘으면 그 자리로 끼워 넣는다
+    const next = tabsNow().filter((tab) => tab !== dragTab.tab).find((tab) => {
+      const box = tab.getBoundingClientRect();
+      return event.clientX < box.left + box.width / 2;
+    });
+    tabBar.insertBefore(dragTab.tab, next || tabAdd);
+    // 가장자리에 닿으면 탭 줄을 민다
+    const bar = tabBar.getBoundingClientRect();
+    if (event.clientX < bar.left + 24) tabBar.scrollLeft -= 10;
+    else if (event.clientX > bar.right - 24) tabBar.scrollLeft += 10;
+  });
+  const dropTab = () => {
+    const was = dragTab;
+    dragTab = null;
+    if (!was || !was.moved) return;
+    was.tab.classList.remove('dragging');
+    const order = tabsNow().map((tab) => tab.dataset.tab);
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch (e) { /* 이번만 */ }
+    applyOrder(order);
+    justDragged = true; // 끌고 놓은 것은 누른 것으로 치지 않는다
+    setTimeout(() => { justDragged = false; }, 0);
+  };
+  tabBar.addEventListener('pointerup', dropTab);
+  tabBar.addEventListener('pointercancel', dropTab);
+  // 마우스 휠을 위아래로 굴려도 탭 줄이 옆으로 밀린다
+  tabBar.addEventListener('wheel', (event) => {
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    tabBar.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, { passive: false });
+  tabsNow().forEach((tab) => {
+    tab.addEventListener('click', () => {
+      if (justDragged) return;
+      closeSounds();
+      select(tab.dataset.tab);
+      showTab(tab.dataset.tab);
+    });
+  });
+  showTab(selected);
 
   // ───────── 메뉴(우클릭) ─────────
   // 접힌 창은 작아서 메뉴가 잘린다. 메뉴가 열린 동안만 창을 키운다.
@@ -251,7 +321,7 @@
   };
   applyGait(gaitOn());
 
-  // 설정 창이 있으면 메뉴에는 '설정…' 하나만 두고, 밝기·걸음 효과·펫에서 빼기는 설정 창에서 한다
+  // 설정 창이 있으면 메뉴에는 문집 목록·설정·끄기만 둔다. 문집 열기·캐릭터·배경음·서고·책갈피·밝기·걸음 효과·빼기는 설정 창에서 한다
   menu.querySelectorAll('[data-legacy]').forEach((item) => { item.hidden = canOpenSettings; });
   menu.querySelectorAll('[data-menu="settings"]').forEach((item) => { item.hidden = !canOpenSettings; });
   // 설정 창에서 바꾼 것을 바로 따라간다(같은 저장소를 쓴다)
@@ -1102,11 +1172,13 @@
     soundPanel.hidden = true;
     views.forEach((view) => { view.element.hidden = view.code !== selected || !dresser.hidden || !creator.hidden; });
   }
-  document.querySelector('[data-pet="sound"]').addEventListener('click', () => {
+  const soundButtons = [...document.querySelectorAll('[data-pet="sound"]')]; // 문집마다 아래 줄에 하나씩
+  soundButtons.forEach((button) => button.addEventListener('click', () => {
     if (soundPanel.hidden) openSounds(); else closeSounds();
-  });
+  }));
+  soundPanel.querySelector('[data-sound="close"]')?.addEventListener('click', closeSounds);
   if (!ambience) {
-    document.querySelector('[data-pet="sound"]').hidden = true;
+    soundButtons.forEach((button) => { button.hidden = true; });
     menu.querySelector('[data-menu="sound"]').hidden = true;
   } else {
     const grid = soundPanel.querySelector('.sound-grid');
@@ -1170,7 +1242,7 @@
         chip.classList.toggle('on', same);
       });
       avatar.classList.toggle('listening', playing);
-      document.querySelector('[data-pet="sound"]').classList.toggle('on', playing);
+      soundButtons.forEach((button) => button.setAttribute('aria-pressed', String(playing)));
     });
   }
 

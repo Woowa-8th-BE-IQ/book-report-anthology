@@ -79,9 +79,9 @@
           <span class="pet-tab-title" th:text="${tab.title()}">문집</span>
           <span class="pet-tab-badge" hidden>0</span>
         </button>
+        <!-- 탭 줄에는 문집만 둔다. 문집 열기·참여는 탭 맨 끝에서 함께 밀리고, 배경음 단추는 아래 줄에 있다 -->
+        <button type="button" class="pet-tab-add" data-pet="create" aria-label="문집 열기·참여" title="문집 열기·참여"><svg class="i"><use href="#i-plus-bare"/></svg></button>
       </nav>
-      <button type="button" class="pet-plus pet-music" data-pet="sound" aria-label="배경음" title="배경음"><svg class="i"><use href="#i-headphones"/></svg></button>
-      <button type="button" class="pet-plus" data-pet="create" aria-label="문집 열기·참여" title="문집 열기·참여"><svg class="i"><use href="#i-plus-bare"/></svg></button>
       <button type="button" class="pet-close" data-pet="collapse" aria-label="접기">✕</button>
     </header>
 
@@ -101,6 +101,7 @@
                   data-me=${room.meId()}, data-critter=${tab.meCritter()}, data-original=${tab.originalCritter()}">
       <div class="pet-sub">
         <small><span class="pet-online" th:text="${room.onlineCount()}">1</span>명 있어요</small>
+        <button type="button" class="pet-sound pet-music" data-pet="sound" aria-pressed="false" aria-label="배경음" title="배경음"><svg class="i"><use href="#i-headphones"/></svg></button>
         <button type="button" class="pet-sound" data-typing-sound-toggle aria-pressed="false" hidden aria-label="타자 소리"><svg class="i"><use href="#i-keys"/></svg></button>
         <a class="pet-open pet-library" th:href="@{/me/{t}(t=${tab.token()}, to='library')}" target="_blank" rel="noopener">꼬깃 서고 ↗</a>
         <a class="pet-open" th:href="@{/anthologies/{code}/room(code=${tab.code()})}" target="_blank" rel="noopener">방 열기 ↗</a>
@@ -187,6 +188,7 @@
           <small class="sound-status">들을 소리를 골라 보세요</small>
         </div>
         <label class="sound-master" title="전체 음량"><svg class="i"><use href="#i-headphones"/></svg><input type="range" min="0" max="1" step="0.01" data-sound="master" aria-label="전체 음량"></label>
+        <button type="button" class="sound-close" data-sound="close" aria-label="배경음 닫기" title="대화로 돌아가기">✕</button>
       </div>
       <div class="sound-scenes" role="group" aria-label="장면"></div>
       <div class="sound-grid" role="group" aria-label="소리"></div>
@@ -227,6 +229,7 @@
   <!-- 우클릭 메뉴 -->
   <div class="pet-menu" id="pet-menu" hidden data-interactive role="menu">
     <!-- 문집이 곧 대화창이다: 누르면 그 문집의 대화창이 열린다 -->
+    <!-- 설정 창을 열 수 있으면 문집 목록·설정·끄기만 남긴다. data-legacy는 설정 창이 없는 예전 펫 앱에만 보인다 -->
     <div class="pet-menu-group">
       <button type="button" role="menuitem" th:each="tab : ${tabs}"
               th:attr="data-menu='focus', data-code=${tab.code()}">
@@ -234,13 +237,13 @@
       </button>
     </div>
     <hr>
-    <button type="button" role="menuitem" data-menu="add"><svg class="i"><use href="#i-plus"/></svg><span>문집 열기·참여…</span></button>
+    <button type="button" role="menuitem" data-menu="add" data-legacy><svg class="i"><use href="#i-plus"/></svg><span>문집 열기·참여…</span></button>
     <button type="button" role="menuitem" data-menu="leave" data-legacy><svg class="i"><use href="#i-leave"/></svg><span class="leave-label">이 문집 펫에서 빼기</span></button>
-    <hr>
-    <button type="button" role="menuitem" data-menu="dress"><svg class="i"><use href="#i-brush"/></svg><span>캐릭터 바꾸기</span></button>
-    <button type="button" role="menuitem" data-menu="sound"><svg class="i"><use href="#i-headphones"/></svg><span>배경음</span></button>
-    <button type="button" role="menuitem" data-menu="library"><svg class="i"><use href="#i-library"/></svg><span>꼬깃 서고 가기</span></button>
-    <button type="button" role="menuitem" data-menu="bookmarks"><svg class="i"><use href="#i-mark"/></svg><span>책갈피 모음</span></button>
+    <hr data-legacy>
+    <button type="button" role="menuitem" data-menu="dress" data-legacy><svg class="i"><use href="#i-brush"/></svg><span>캐릭터 바꾸기</span></button>
+    <button type="button" role="menuitem" data-menu="sound" data-legacy><svg class="i"><use href="#i-headphones"/></svg><span>배경음</span></button>
+    <button type="button" role="menuitem" data-menu="library" data-legacy><svg class="i"><use href="#i-library"/></svg><span>꼬깃 서고 가기</span></button>
+    <button type="button" role="menuitem" data-menu="bookmarks" data-legacy><svg class="i"><use href="#i-mark"/></svg><span>책갈피 모음</span></button>
     <button type="button" role="menuitem" data-menu="theme" data-legacy><svg class="i"><use href="#i-theme"/></svg><span>화면 밝기 · <b class="theme-label">자동</b></span></button>
     <button type="button" role="menuitem" data-menu="gait" data-legacy><svg class="i"><use href="#i-brush"/></svg><span>걸음 효과 · <b class="gait-label">꺼짐</b></span></button>
     <button type="button" role="menuitem" data-menu="settings" hidden><svg class="i"><use href="#i-gear"/></svg><span>설정…</span></button>
