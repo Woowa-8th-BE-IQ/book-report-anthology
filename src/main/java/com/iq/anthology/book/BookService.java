@@ -11,7 +11,10 @@ import com.iq.anthology.essay.Shelf;
 import com.iq.anthology.support.DomainException;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class BookService {
@@ -20,13 +23,17 @@ public class BookService {
     private final EssayService essayService;
     private final ActivityLog activityLog;
     private final com.iq.anthology.room.RoomMessageRepository talks;
+    private final TransactionOperations transaction;
+    private final Press press = new Press();
 
     public BookService(AnthologyService anthologyService, EssayService essayService, ActivityLog activityLog,
-                       com.iq.anthology.room.RoomMessageRepository talks) {
+                       com.iq.anthology.room.RoomMessageRepository talks,
+                       PlatformTransactionManager transactionManager) {
         this.anthologyService = anthologyService;
         this.essayService = essayService;
         this.activityLog = activityLog;
         this.talks = talks;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("M월 d일");
@@ -79,17 +86,22 @@ public class BookService {
                 sample.map(essay -> new Sample(shelf.writerOf(essay).byline(), essay)).orElse(null));
     }
 
-    @Transactional
+    /**
+     * 책을 내려받는다. 원고를 읽고 내려받은 것을 적는 동안만 트랜잭션을 열고, 조판은 그 밖에서 한다.
+     * 조판은 몇 초씩 걸리는 계산이라 트랜잭션 안에서 하면 그동안 DB 커넥션(풀에 5개뿐)을 붙들어,
+     * 마감 직후 여럿이 책을 받을 때 다른 화면들이 커넥션을 기다리게 된다.
+     */
     public Book epub(String code, String token) {
-        Download download = download(code, token, ActivityType.EPUB_DOWNLOADED);
-        return new Book(EpubWriter.fileName(download.manuscript()), EpubWriter.write(download.manuscript()),
+        Manuscript manuscript = transaction.execute(status -> download(code, token, ActivityType.EPUB_DOWNLOADED))
+                .manuscript();
+        return new Book(EpubWriter.fileName(manuscript), press.print(code + ".epub", manuscript, EpubWriter::write),
                 "application/epub+zip");
     }
 
-    @Transactional
     public Book pdf(String code, String token) {
-        Download download = download(code, token, ActivityType.PDF_DOWNLOADED);
-        return new Book(PdfBook.fileName(download.manuscript()), PdfBook.write(download.manuscript()),
+        Manuscript manuscript = transaction.execute(status -> download(code, token, ActivityType.PDF_DOWNLOADED))
+                .manuscript();
+        return new Book(PdfBook.fileName(manuscript), press.print(code + ".pdf", manuscript, PdfBook::write),
                 "application/pdf");
     }
 
