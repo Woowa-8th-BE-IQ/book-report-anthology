@@ -282,8 +282,12 @@ ipcMain.on('pet:expand', (event, open) => {
     restoreTo = null;
   }
   moveWindow(target, size, was !== expanded);
-  if (expanded) pet.focus();
-  else savePosition();
+  if (expanded) {
+    // 독 아이콘이 없는 앱은 창만 포커스하면 앱이 활성화되지 않은 채 글쇠를 받는다.
+    // 그러면 맥의 한글 입력기가 조합을 놓쳐 자모가 흩어지거나 빠진다. 앱부터 활성화한다.
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    pet.focus();
+  } else savePosition();
 });
 
 ipcMain.on('pet:drag', (event, dx, dy) => {
