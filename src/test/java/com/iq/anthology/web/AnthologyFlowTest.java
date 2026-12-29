@@ -795,7 +795,7 @@ class AnthologyFlowTest {
                 .andExpect(status().isOk()).andReturn();
         assertThat(left.getResponse().getCookie("ab_" + code).getMaxAge()).isZero();
         String after = mvc.perform(get("/pet/settings").cookie(editor)).andReturn().getResponse().getContentAsString();
-        assertThat(after).contains("참여자 1명").doesNotContain("감자");
+        assertThat(after).contains("data-member-count>1명<").doesNotContain("감자");
         assertThat(mvc.perform(get("/anthologies/{code}/room", code).cookie(editor)).andReturn().getResponse()
                 .getContentAsString()).doesNotContain("곧 나가요");
 

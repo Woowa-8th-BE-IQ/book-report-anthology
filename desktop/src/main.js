@@ -164,7 +164,7 @@ function showUpdatePrompt(version) {
   updatePrompt = new BrowserWindow({
     ...size, x: area.x + area.width - size.width - 16, y: area.y + 16,
     frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, fullscreenable: false,
-    alwaysOnTop: true, show: false, title: '덕후감 펫 업데이트', backgroundColor: '#00000000',
+    alwaysOnTop: true, show: false, title: '덕후감 펫 업데이트', backgroundColor: '#00000000', acceptFirstMouse: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   updatePrompt.setAlwaysOnTop(true, 'floating');
@@ -210,6 +210,7 @@ function openSettings() {
   settings = new BrowserWindow({
     width: 780, height: 620, minWidth: 520, minHeight: 420, title: '덕후감 펫 설정', show: false,
     autoHideMenuBar: true, fullscreenable: false,
+    acceptFirstMouse: true, // 다른 앱을 쓰다가 눌러도 첫 클릭이 바로 먹는다(없으면 창을 깨우는 데 한 번, 누르는 데 한 번)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   guard(settings);
@@ -306,7 +307,7 @@ function openPet(link) {
   pet = new BrowserWindow({
     ...SIZE.collapsed, ...start,
     transparent: true, frame: false, resizable: false, movable: true, hasShadow: false,
-    alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, show: false,
+    alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, show: false, acceptFirstMouse: true,
     backgroundColor: '#00000000', title: '덕후감 펫',
     // 숨겨 둔 동안에도 새 말을 받도록 화면이 쉬지 않게 한다
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
@@ -574,12 +575,7 @@ function buildTray() {
       : update.status === 'downloading' || update.status === 'preparing'
         ? [{ label: update.status === 'preparing' ? `새 버전 ${update.version} 설치 준비 중…`
           : `새 버전 ${update.version} 받는 중… ${update.progress || 0}%`, enabled: false }]
-        : [
-          ...(update.error ? [{ label: `업데이트 못 함 · ${update.error}`.slice(0, 80), enabled: false }] : []),
-          { label: update.status === 'checking' ? '확인 중…' : '업데이트 확인', enabled: update.status !== 'checking',
-            click: () => updater.check() },
-          { label: '업데이트 기록 보기', click: () => shell.openPath(updater.logFile()) },
-        ];
+        : []; // 업데이트 확인은 설정 창(일반)에 있다. 여기에는 받는 중·준비됨만 보인다
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: `덕후감 펫 ${app.getVersion()}`, enabled: false },
       ...updateItems,

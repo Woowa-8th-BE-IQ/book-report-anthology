@@ -15,7 +15,7 @@
     note.textContent = text;
     note.classList.toggle('bad', bad);
     clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => { note.textContent = ''; }, 6000);
+    noteTimer = setTimeout(() => { note.textContent = ''; }, 4500);
   };
 
   // 문집·캐릭터가 바뀌면 펫 창이 새로 그리도록 알린다
@@ -42,6 +42,33 @@
   document.querySelectorAll('[data-needs-pet]').forEach((element) => { element.hidden = !inPet; });
   document.querySelectorAll('[data-no-pet]').forEach((element) => { element.hidden = inPet; });
   document.querySelectorAll('[data-needs-app]').forEach((element) => { element.hidden = !(app && app.relink); });
+  // 앱 설정(보이기·산책·로그인할 때 열기·업데이트·끄기)은 앱이 통로를 열어 줬을 때만
+  document.querySelectorAll('[data-needs-bridge]').forEach((element) => { element.hidden = !bridge; });
+  document.querySelectorAll('[data-no-bridge]').forEach((element) => { element.hidden = Boolean(bridge); });
+
+  // ───────── 캐릭터: 문집이 여럿이면 하나씩 본다 ─────────
+  const charSets = [...document.querySelectorAll('.char-set')];
+  const charPicks = [...document.querySelectorAll('[data-char-pick]')];
+  const showChars = (code) => {
+    charSets.forEach((set) => set.classList.toggle('on', set.dataset.code === code));
+    charPicks.forEach((pick) => pick.setAttribute('aria-selected', String(pick.dataset.charPick === code)));
+  };
+  charPicks.forEach((pick) => pick.addEventListener('click', () => showChars(pick.dataset.charPick)));
+  if (charSets.length) showChars(charSets[0].dataset.code);
+
+  // 문집을 빼거나 나간 뒤: 그 문집의 캐릭터 칸과 아래 상태 줄을 맞춘다
+  const forgetPlace = (code) => {
+    document.querySelectorAll(`.char-set[data-code="${CSS.escape(code)}"], [data-char-pick="${CSS.escape(code)}"]`).forEach((element) => element.remove());
+    const sets = [...document.querySelectorAll('.char-set')];
+    if (sets.length && !sets.some((set) => set.classList.contains('on'))) {
+      sets[0].classList.add('on');
+      document.querySelector(`[data-char-pick="${CSS.escape(sets[0].dataset.code)}"]`)?.setAttribute('aria-selected', 'true');
+    }
+    const left = document.querySelectorAll('.place').length;
+    document.getElementById('status-text').textContent = left ? `문집 ${left}개 연결됨` : '연결된 문집 없음';
+    document.querySelector('.status').classList.toggle('off', left === 0);
+    document.getElementById('rooms-blank').hidden = left > 0;
+  };
 
   // ───────── 서버에 시키기 ─────────
   const post = async (url, body) => {
@@ -79,24 +106,23 @@
   document.addEventListener('click', async (event) => {
     const copier = event.target.closest('[data-copy]');
     if (copier) {
+      if (copier.closest('summary')) event.preventDefault(); // 줄 머리의 단추는 줄을 펼치지 않는다
       say(await copy(copier.dataset.copy) ? copier.dataset.done : '복사하지 못했어요.', false);
       return;
     }
 
     const critter = event.target.closest('.critter');
     if (critter) {
-      const place = critter.closest('.place');
+      const set = critter.closest('.char-set');
       if (critter.getAttribute('aria-checked') === 'true') return;
-      const all = [...place.querySelectorAll('.critter')];
+      const all = [...set.querySelectorAll('.critter')];
       all.forEach((each) => { each.disabled = true; });
       try {
         const body = new URLSearchParams({ critter: critter.dataset.critter });
-        const result = await post(`/anthologies/${place.dataset.code}/avatar`, body);
+        const result = await post(`/anthologies/${set.dataset.code}/avatar`, body);
         all.forEach((each) => each.setAttribute('aria-checked', String(each.dataset.critter === result.critter)));
-        const face = `/avatars/v4/${result.critter}.svg`;
-        place.querySelector('.place-head .face').src = face;
-        const mine = place.querySelector('.members li .tag:not(.who)')?.closest('li')?.querySelector('img');
-        if (mine) mine.src = face;
+        // 이 문집의 내 얼굴(문집 목록, 참여자 목록, 위쪽 큰 그림)을 모두 바꾼다
+        document.querySelectorAll(`[data-my-face="${CSS.escape(set.dataset.code)}"]`).forEach((img) => { img.src = `/avatars/v4/${result.critter}.svg`; });
         say('캐릭터를 바꿨어요. 모임방과 펫에도 바로 보여요.');
       } catch (error) {
         say(error.message, true);
@@ -120,6 +146,7 @@
           await post(`/pet/leave?code=${encodeURIComponent(place.dataset.code)}`);
           if (app && app.forgetLink) app.forgetLink(place.querySelector('[data-copy*="/me/"]').dataset.copy);
           place.remove();
+          forgetPlace(place.dataset.code);
           tellPet();
           say(`'${title}' 문집을 펫에서 뺐어요.`);
         } catch (error) { say(error.message, true); }
@@ -133,6 +160,7 @@
           await post(`/pet/settings/${place.dataset.code}/leave`);
           if (app && app.forgetLink) app.forgetLink(place.querySelector('[data-copy*="/me/"]').dataset.copy);
           place.remove();
+          forgetPlace(place.dataset.code);
           tellPet();
           say(`'${title}' 문집에서 나갔어요.`);
         } catch (error) { say(error.message, true); button.disabled = false; }
@@ -147,7 +175,7 @@
           await post(`/pet/settings/${place.dataset.code}/members/${row.dataset.member}/remove`);
           row.remove();
           const left = place.querySelectorAll('.members li').length;
-          place.querySelector('.members').closest('details').querySelector('summary').textContent = `참여자 ${left}명`;
+          place.querySelectorAll('[data-member-count]').forEach((count) => { count.textContent = `${left}명`; });
           tellPet();
           say(`${name}님을 내보냈어요.`);
         } catch (error) { say(error.message, true); button.disabled = false; }
@@ -203,16 +231,14 @@
 
   // ───────── 앱 ─────────
   if (!bridge) return;
-  document.getElementById('app-missing').hidden = true;
-  document.getElementById('app-card').hidden = false;
   const appToggles = [...document.querySelectorAll('[data-app-toggle]')];
   const updateText = (update) => {
     switch (update.status) {
-      case 'ready': return `새 버전 ${update.version} 받아 두었어요.`;
+      case 'ready': return `새 버전 ${update.version} 준비됨`;
       case 'downloading': return `새 버전 ${update.version} 받는 중… ${update.progress || 0}%`;
       case 'preparing': return `새 버전 ${update.version} 설치 준비 중…`;
       case 'checking': return '확인 중…';
-      default: return update.problem ? `업데이트하지 못했어요 · ${update.problem}` : '새 버전이 나오면 받아 두고 알려 드려요.';
+      default: return update.problem ? `업데이트하지 못했어요 · ${update.problem}` : '새 버전이 나오면 알려 드려요';
     }
   };
   const render = (state) => {

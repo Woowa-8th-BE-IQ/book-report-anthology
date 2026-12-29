@@ -7,126 +7,164 @@
   <title>덕후감 펫 설정</title>
   <!-- 펫과 같은 밝기 설정을 따른다(펫 창과 저장소가 같다) -->
   <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('pet-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@sun-typeface/suit@2/fonts/variable/woff2/SUIT-Variable.css">
   <link rel="stylesheet" th:href="@{/css/pet-settings.css}">
   <script th:src="@{/js/pet-settings.js}" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" style="display:none">
-  <symbol id="s-rooms" viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.2 3.2a.5.5 0 0 1-.8-.4V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.5h8M8 13.5h5"/></symbol>
+  <symbol id="s-rooms" viewBox="0 0 24 24"><path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500H10l-4.200 3.200a.5.5 0 0 1-.8-.4V17H5a1.500 1.500 0 0 1-1.500-1.500V7A1.500 1.500 0 0 1 5 5.500z"/><path d="M8 10.500h8M8 13.500h5"/></symbol>
+  <symbol id="s-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M9 10.200v.6M15 10.200v.6M8.800 14.400q3.200 2.600 6.400 0"/></symbol>
   <symbol id="s-look" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="s-app" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/></symbol>
-  <symbol id="s-out" viewBox="0 0 24 24"><path d="M13 5.5h5.5V11M18.5 5.5l-8 8"/><path d="M17 14.5v3a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 17.5v-9A1.5 1.5 0 0 1 6.5 7h3"/></symbol>
-  <symbol id="s-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.2a1.7 1.7 0 0 0-1.7-1.7H6.2a1.7 1.7 0 0 0-1.7 1.7v7.6a1.7 1.7 0 0 0 1.7 1.7h2.3"/></symbol>
-  <symbol id="s-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="s-sound" viewBox="0 0 24 24"><path d="M4.500 10v4h3l4 3.500v-11l-4 3.500z"/><path d="M15 9.500a3.500 3.500 0 0 1 0 5M17.500 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="s-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.200M12 18.300v2.200M3.500 12h2.200M18.300 12h2.200M6 6l1.600 1.600M16.400 16.400L18 18M18 6l-1.600 1.600M7.600 16.400L6 18"/></symbol>
+  <symbol id="s-pet" viewBox="0 0 24 24"><path d="M6.500 9.500l-.8-4 3.600 2M17.500 9.500l.8-4-3.600 2"/><path d="M5 13.500c0-4 3-6.500 7-6.500s7 2.500 7 6.500-3 6-7 6-7-2-7-6z"/></symbol>
+  <symbol id="s-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 8.500v7M8.500 12h7"/></symbol>
+  <symbol id="s-power" viewBox="0 0 24 24"><path d="M12 3.500v8"/><path d="M7.200 6.600a7.500 7.500 0 1 0 9.600 0"/></symbol>
+  <symbol id="s-copy" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="11" height="11" rx="2.200"/><path d="M15.500 8.500V6.200a1.700 1.700 0 0 0-1.700-1.700H6.200a1.700 1.700 0 0 0-1.700 1.700v7.600a1.700 1.700 0 0 0 1.700 1.700h2.300"/></symbol>
+  <symbol id="s-chev" viewBox="0 0 24 24"><path d="M9 5.500l6.500 6.500L9 18.500"/></symbol>
 </svg>
 
 <div class="settings">
   <aside class="side">
-    <h1>펫 설정</h1>
     <nav aria-label="설정 갈래">
       <a href="#rooms" data-pane="rooms"><svg class="i"><use href="#s-rooms"/></svg>문집</a>
-      <a href="#look" data-pane="look"><svg class="i"><use href="#s-look"/></svg>화면·소리</a>
-      <a href="#app" data-pane="app"><svg class="i"><use href="#s-app"/></svg>앱</a>
+      <a href="#character" data-pane="character"><svg class="i"><use href="#s-face"/></svg>캐릭터</a>
+      <h2>앱 설정</h2>
+      <a href="#look" data-pane="look"><svg class="i"><use href="#s-look"/></svg>화면</a>
+      <a href="#sound" data-pane="sound"><svg class="i"><use href="#s-sound"/></svg>소리</a>
+      <a href="#general" data-pane="general"><svg class="i"><use href="#s-gear"/></svg>일반</a>
     </nav>
-    <p class="side-note" id="saved-note" role="status" aria-live="polite"></p>
+    <p class="status" th:classappend="${places.isEmpty()} ? 'off'">
+      <i></i><span id="status-text" th:text="${places.isEmpty()} ? '연결된 문집 없음' : |문집 ${places.size()}개 연결됨|">문집 연결됨</span>
+    </p>
   </aside>
 
   <main>
     <!-- ───────── 문집 ───────── -->
-    <section class="pane" id="rooms" aria-labelledby="rooms-title">
-      <header class="pane-head">
-        <h2 id="rooms-title">문집</h2>
-        <p>펫에 연결된 문집이에요. 문집마다 캐릭터를 바꾸고, 링크를 복사하고, 펫에서 빼거나 나갈 수 있어요.</p>
+    <section class="pane" id="rooms">
+      <header class="head">
+        <svg class="i"><use href="#s-rooms"/></svg>
+        <div><h1>문집</h1><p>펫에 연결된 문집이에요. 줄을 누르면 바로 가기와 참여자, 빼기·나가기가 펼쳐져요.</p></div>
       </header>
 
-      <p class="empty" th:if="${places.isEmpty()}">연결된 문집이 없어요. 아래에서 문집을 열거나 초대 링크로 참여해 보세요.</p>
+      <div class="card">
+        <p class="blank" id="rooms-blank" th:hidden="${!places.isEmpty()}">연결된 문집이 없어요. 아래에서 문집을 열거나 참여해 보세요.</p>
 
-      <article class="place" th:each="place : ${places}" th:attr="data-code=${place.code()}, data-title=${place.title()}">
-        <header class="place-head">
-          <img class="face" th:src="@{/avatars/v4/{slug}.svg(slug=${place.me().critter()})}" alt="" width="52" height="52">
-          <div class="place-name">
-            <h3 th:text="${place.title()}">문집</h3>
-            <p th:text="${place.book()}">책</p>
+        <details class="place" th:each="place : ${places}" th:attr="data-code=${place.code()}, data-title=${place.title()}">
+          <summary>
+            <img class="face" th:src="@{/avatars/v4/{slug}.svg(slug=${place.me().critter()})}" th:attr="data-my-face=${place.code()}" alt="" width="36" height="36">
+            <span class="name">
+              <b th:text="${place.title()}">문집</b>
+              <small>
+                <span th:text="${place.book()}">책</span> ·
+                <span data-member-count th:text="|${place.members().size()}명|">1명</span>
+                <em th:classappend="${place.closed()} ? 'done'" th:text="${place.closed()} ? '마감' : '모집 중'">모집 중</em>
+                <em class="who" th:if="${place.me().editor()}">엮은이</em>
+              </small>
+            </span>
+            <button type="button" class="btn" th:attr="data-copy=${place.inviteUrl()}" data-done="초대 링크를 복사했어요"><svg class="i"><use href="#s-copy"/></svg>초대 링크 복사</button>
+            <svg class="i chev" aria-hidden="true"><use href="#s-chev"/></svg>
+          </summary>
+
+          <div class="place-body">
+            <div class="row">
+              <div><b>바로 가기</b><small>브라우저에서 열려요.</small></div>
+              <div class="acts">
+                <a class="btn" th:href="${place.roomUrl()}" target="_blank" rel="noopener">모임방</a>
+                <a class="btn" th:href="${place.homeUrl()}" target="_blank" rel="noopener">문집 화면</a>
+                <a class="btn" th:href="${place.libraryUrl()}" target="_blank" rel="noopener">꼬깃 서고</a>
+                <a class="btn" th:href="${place.bookmarksUrl()}" target="_blank" rel="noopener">책갈피 모음</a>
+              </div>
+            </div>
+            <div class="row">
+              <div><b>내 개인 링크</b><small>다른 기기에서 이어 쓸 때 써요. 남에게 주면 안 돼요.</small></div>
+              <button type="button" class="btn" th:attr="data-copy=${place.personalUrl()}" data-done="내 개인 링크를 복사했어요. 남에게 주면 안 돼요">복사</button>
+            </div>
+            <div class="row stack">
+              <div><b>참여자 <span data-member-count th:text="|${place.members().size()}명|">1명</span></b>
+                <small th:if="${place.me().editor()}">엮은이는 링크를 다시 만들어 주거나 내보낼 수 있어요. 소개·글감·마감은 문집 화면에서 해요.</small></div>
+              <ul class="members">
+                <li th:each="member : ${place.members()}" th:attr="data-member=${member.id()}, data-name=${member.nickname()}">
+                  <img th:src="@{/avatars/v4/{slug}.svg(slug=${member.critter()})}" th:attr="data-my-face=${member.me()} ? ${place.code()}" alt="" width="26" height="26" loading="lazy">
+                  <span class="member-name" th:text="${member.byline()}">이름</span>
+                  <em class="who" th:if="${member.editor()}">엮은이</em>
+                  <em th:if="${member.me()}">나</em>
+                  <span class="acts" th:if="${place.me().editor() and !member.editor()}">
+                    <button type="button" class="btn small" data-act="reissue">링크 다시 만들기</button>
+                    <button type="button" class="btn small danger" data-act="remove" th:if="${place.canRemove()}">내보내기</button>
+                  </span>
+                </li>
+              </ul>
+              <p class="reissued" hidden></p>
+            </div>
+            <div class="row">
+              <div><b>펫에서 빼기</b><small>펫에서만 사라져요. 문집과 내 글은 그대로예요.</small></div>
+              <button type="button" class="btn" data-act="unpin">빼기</button>
+            </div>
+            <div class="row" th:if="${place.canLeave()}">
+              <div><b>문집 나가기</b><small>내 글·답글·모임방에 쓴 말이 모두 지워지고 되돌릴 수 없어요.</small></div>
+              <button type="button" class="btn danger" data-act="leave">나가기</button>
+            </div>
+            <div class="row" th:unless="${place.canLeave()}">
+              <div><b>문집 나가기</b><small th:text="${place.me().editor()} ? '엮은이는 문집에서 나갈 수 없어요.' : '마감한 문집에서는 나갈 수 없어요.'">나갈 수 없어요.</small></div>
+            </div>
           </div>
-          <div class="tags">
-            <span class="tag" th:classappend="${place.closed()} ? 'done'" th:text="${place.closed()} ? '마감' : '모집 중'">모집 중</span>
-            <span class="tag who" th:if="${place.me().editor()}">엮은이</span>
-          </div>
-        </header>
+        </details>
+      </div>
 
-        <dl class="facts">
-          <div><dt>내 이름</dt><dd th:text="${place.me().byline()}">이름</dd></div>
-          <div th:if="${place.due() != null}"><dt>마감일</dt><dd th:text="${place.due()}">2026-01-01</dd></div>
-          <div><dt>참여자</dt><dd th:text="|${place.members().size()}명|">1명</dd></div>
-        </dl>
-
-        <div class="actions">
-          <a class="btn" th:href="${place.roomUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>모임방 열기</a>
-          <a class="btn" th:href="${place.homeUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>문집 화면 열기</a>
-          <a class="btn" th:href="${place.libraryUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>꼬깃 서고 가기</a>
-          <a class="btn" th:href="${place.bookmarksUrl()}" target="_blank" rel="noopener"><svg class="i"><use href="#s-out"/></svg>책갈피 모음</a>
-          <button type="button" class="btn" th:attr="data-copy=${place.inviteUrl()}" data-done="초대 링크를 복사했어요"><svg class="i"><use href="#s-copy"/></svg>초대 링크 복사</button>
-          <button type="button" class="btn" th:attr="data-copy=${place.personalUrl()}" data-done="내 개인 링크를 복사했어요. 남에게 주면 안 돼요"><svg class="i"><use href="#s-copy"/></svg>내 개인 링크 복사</button>
+      <header class="head sub">
+        <svg class="i"><use href="#s-plus"/></svg>
+        <div><h1>문집 더하기</h1><p>새 문집을 열거나, 받은 초대 링크로 참여해요.</p></div>
+      </header>
+      <div class="card">
+        <div class="row" data-needs-pet>
+          <div><b>문집 열기·참여</b><small>펫의 대화창에서 열려요.</small></div>
+          <button type="button" class="btn primary" data-act="create">열기</button>
         </div>
-
-        <details class="fold">
-          <summary>캐릭터 바꾸기</summary>
-          <div class="critters" role="radiogroup" aria-label="캐릭터">
-            <button type="button" class="critter" role="radio" th:each="critter : ${critters}"
-                    th:attr="data-critter=${critter.slug()}, aria-checked=${critter.slug() == place.me().critter()}">
-              <img th:src="@{/avatars/v4/{slug}.svg(slug=${critter.slug()})}" alt="" width="56" height="56" loading="lazy">
-              <b th:text="${critter.title()}">뒤뚱</b>
-              <small th:text="${critter.species()}">펭귄</small>
-            </button>
-          </div>
-        </details>
-
-        <details class="fold">
-          <summary th:text="|참여자 ${place.members().size()}명|">참여자</summary>
-          <ul class="members">
-            <li th:each="member : ${place.members()}" th:attr="data-member=${member.id()}, data-name=${member.nickname()}">
-              <img th:src="@{/avatars/v4/{slug}.svg(slug=${member.critter()})}" alt="" width="30" height="30" loading="lazy">
-              <span class="member-name" th:text="${member.byline()}">이름</span>
-              <span class="tag who" th:if="${member.editor()}">엮은이</span>
-              <span class="tag" th:if="${member.me()}">나</span>
-              <span class="member-acts" th:if="${place.me().editor() and !member.editor()}">
-                <button type="button" class="btn small" data-act="reissue">링크 다시 만들기</button>
-                <button type="button" class="btn small danger" data-act="remove" th:if="${place.canRemove()}">내보내기</button>
-              </span>
-            </li>
-          </ul>
-          <p class="hint" th:if="${place.me().editor()}">소개·글감 질문·마감은 문집 화면에서 해요.</p>
-          <p class="reissued" hidden></p>
-        </details>
-
-        <footer class="place-foot">
-          <div>
-            <button type="button" class="btn" data-act="unpin">펫에서 빼기</button>
-            <small>펫에서만 사라져요. 문집과 내 글은 그대로예요.</small>
-          </div>
-          <div th:if="${place.canLeave()}">
-            <button type="button" class="btn danger" data-act="leave">문집 나가기</button>
-            <small>내 글·답글·모임방에 쓴 말이 모두 지워지고 되돌릴 수 없어요.</small>
-          </div>
-          <div th:unless="${place.canLeave()}">
-            <small th:text="${place.me().editor()} ? '엮은이는 문집에서 나갈 수 없어요.' : '마감한 문집에서는 나갈 수 없어요.'">나갈 수 없어요.</small>
-          </div>
-        </footer>
-      </article>
-
-      <div class="add">
-        <button type="button" class="btn primary" data-act="create" data-needs-pet><svg class="i"><use href="#s-plus"/></svg>문집 열기·참여…</button>
-        <a class="btn primary" data-no-pet th:href="@{/anthologies/new}" target="_blank" rel="noopener"><svg class="i"><use href="#s-plus"/></svg>새 문집 열기</a>
-        <button type="button" class="btn" data-act="relink" data-needs-app>개인 링크로 연결…</button>
+        <div class="row" data-no-pet>
+          <div><b>새 문집 열기</b><small>브라우저에서 문집을 열어요.</small></div>
+          <a class="btn primary" th:href="@{/anthologies/new}" target="_blank" rel="noopener">열기</a>
+        </div>
+        <div class="row" data-needs-app>
+          <div><b>개인 링크로 연결</b><small>이미 참여한 문집을 이 펫에 더해요.</small></div>
+          <button type="button" class="btn" data-act="relink">연결…</button>
+        </div>
       </div>
     </section>
 
-    <!-- ───────── 화면·소리 ───────── -->
-    <section class="pane" id="look" aria-labelledby="look-title">
-      <header class="pane-head">
-        <h2 id="look-title">화면·소리</h2>
-        <p>바꾸면 펫에 바로 반영돼요.</p>
+    <!-- ───────── 캐릭터 ───────── -->
+    <section class="pane" id="character">
+      <header class="head">
+        <svg class="i"><use href="#s-face"/></svg>
+        <div><h1>캐릭터</h1><p>문집마다 다른 캐릭터를 쓸 수 있어요. 고르면 모임방과 펫에 바로 보여요.</p></div>
+      </header>
+      <div class="card" th:if="${places.isEmpty()}"><p class="blank">연결된 문집이 없어요.</p></div>
+
+      <div class="segmented wide" role="tablist" aria-label="문집" th:if="${places.size() > 1}">
+        <button type="button" role="tab" th:each="place : ${places}" th:attr="data-char-pick=${place.code()}" th:text="${place.title()}">문집</button>
+      </div>
+
+      <div class="card char-set" th:each="place : ${places}" th:attr="data-code=${place.code()}">
+        <div class="char-now">
+          <img th:src="@{/avatars/v4/{slug}.svg(slug=${place.me().critter()})}" th:attr="data-my-face=${place.code()}" alt="" width="72" height="72">
+          <div><b th:text="${place.me().byline()}">이름</b><small th:text="${place.title()}">문집</small></div>
+        </div>
+        <div class="critters" role="radiogroup" aria-label="캐릭터">
+          <button type="button" class="critter" role="radio" th:each="critter : ${critters}"
+                  th:attr="data-critter=${critter.slug()}, aria-checked=${critter.slug() == place.me().critter()}, title=${critter.role()}">
+            <img th:src="@{/avatars/v4/{slug}.svg(slug=${critter.slug()})}" alt="" width="52" height="52">
+            <b th:text="${critter.title()}">뒤뚱</b>
+            <small th:text="${critter.species()}">펭귄</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────── 화면 ───────── -->
+    <section class="pane" id="look">
+      <header class="head">
+        <svg class="i"><use href="#s-look"/></svg>
+        <div><h1>화면</h1><p>바꾸면 펫에 바로 반영돼요.</p></div>
       </header>
       <div class="card">
         <div class="row">
@@ -141,55 +179,82 @@
           <div><b>걸음 효과</b><small>산책할 때 캐릭터마다 다른 걸음으로 걸어요.</small></div>
           <button type="button" class="switch" role="switch" aria-checked="false" data-toggle="pet-gait" aria-label="걸음 효과"></button>
         </div>
-        <div class="row">
-          <div><b>타자 소리</b><small>대화창에 글을 칠 때 타자기 소리가 나요.</small></div>
-          <button type="button" class="switch" role="switch" aria-checked="false" data-toggle="ab-typing-sound" aria-label="타자 소리"></button>
-        </div>
-        <div class="row" data-needs-pet>
-          <div><b>배경음</b><small>빗소리·모닥불 같은 소리를 섞어 틀어요. 펫의 대화창에서 열려요.</small></div>
-          <button type="button" class="btn" data-act="sound">배경음 열기</button>
-        </div>
       </div>
-    </section>
 
-    <!-- ───────── 앱 ───────── -->
-    <section class="pane" id="app" aria-labelledby="app-title">
-      <header class="pane-head">
-        <h2 id="app-title">앱</h2>
-        <p>이 컴퓨터의 펫 앱 설정이에요.</p>
+      <header class="head sub" data-needs-bridge>
+        <svg class="i"><use href="#s-pet"/></svg>
+        <div><h1>펫</h1><p>바탕화면에 떠 있는 펫을 다뤄요.</p></div>
       </header>
-      <p class="empty" id="app-missing">펫 앱에서 설정을 열면 여기에 앱 설정이 보여요. 펫 앱이 예전 버전이면 새 버전으로 올린 뒤 다시 열어 주세요.</p>
-      <div class="card" id="app-card" hidden>
+      <div class="card" data-needs-bridge>
         <div class="row">
-          <div><b>로그인할 때 열기</b><small>컴퓨터를 켜면 펫이 함께 켜져요.</small></div>
-          <button type="button" class="switch" role="switch" aria-checked="false" data-app-toggle="openAtLogin" aria-label="로그인할 때 열기"></button>
+          <div><b>펫 보이기</b><small>숨겨도 새 말은 계속 받아요. 단축키 <kbd id="toggle-key">⌃⌥⌘H</kbd></small></div>
+          <button type="button" class="switch" role="switch" aria-checked="false" data-app-toggle="visible" aria-label="펫 보이기"></button>
         </div>
         <div class="row">
           <div><b>산책하기</b><small>펫이 가끔 화면 아래를 걸어 다녀요.</small></div>
           <button type="button" class="switch" role="switch" aria-checked="false" data-app-toggle="wander" aria-label="산책하기"></button>
         </div>
         <div class="row">
-          <div><b>펫 보이기</b><small>숨겨도 새 말은 계속 받아요. 단축키 <kbd id="toggle-key">⌃⌥⌘H</kbd></small></div>
-          <button type="button" class="switch" role="switch" aria-checked="false" data-app-toggle="visible" aria-label="펫 보이기"></button>
-        </div>
-        <div class="row">
           <div><b>펫 자리</b><small>펫을 화면 오른쪽 아래로 돌려놓아요.</small></div>
           <button type="button" class="btn" data-app-act="home">제자리로</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ───────── 소리 ───────── -->
+    <section class="pane" id="sound">
+      <header class="head">
+        <svg class="i"><use href="#s-sound"/></svg>
+        <div><h1>소리</h1><p>타자 소리와 배경음을 정해요.</p></div>
+      </header>
+      <div class="card">
         <div class="row">
-          <div><b>버전 <span id="app-version"></span></b><small id="app-update">확인 중…</small></div>
-          <div class="row-acts">
+          <div><b>타자 소리</b><small>대화창에 글을 칠 때 타자기 소리가 나요.</small></div>
+          <button type="button" class="switch" role="switch" aria-checked="false" data-toggle="ab-typing-sound" aria-label="타자 소리"></button>
+        </div>
+        <div class="row" data-needs-pet>
+          <div><b>배경음</b><small>빗소리·모닥불 같은 소리를 섞어 틀어요. 펫의 대화창에서 열려요.</small></div>
+          <button type="button" class="btn" data-act="sound">열기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────── 일반 ───────── -->
+    <section class="pane" id="general">
+      <header class="head">
+        <svg class="i"><use href="#s-gear"/></svg>
+        <div><h1>일반</h1><p>이 컴퓨터의 펫 앱 설정이에요.</p></div>
+      </header>
+      <div class="card" data-no-bridge>
+        <p class="blank">펫 앱에서 설정을 열면 여기에 앱 설정이 보여요. 펫 앱이 예전 버전이면 새 버전으로 올린 뒤 다시 열어 주세요.</p>
+      </div>
+      <div class="card" data-needs-bridge>
+        <div class="row">
+          <div><b>현재 버전</b><small><span id="app-version"></span> · <span id="app-update">확인 중…</span></small></div>
+          <div class="acts">
             <button type="button" class="btn" data-app-act="check-update" id="app-check">업데이트 확인</button>
             <button type="button" class="btn primary" data-app-act="apply-update" id="app-apply" hidden>설치하고 다시 시작</button>
           </div>
         </div>
         <div class="row">
-          <div><b>펫 끄기</b><small>앱을 완전히 꺼요. 응용 프로그램에서 다시 열 수 있어요.</small></div>
-          <button type="button" class="btn danger" data-app-act="quit">펫 끄기</button>
+          <div><b>로그인할 때 열기</b><small>컴퓨터를 켜면 펫이 함께 켜져요.</small></div>
+          <button type="button" class="switch" role="switch" aria-checked="false" data-app-toggle="openAtLogin" aria-label="로그인할 때 열기"></button>
+        </div>
+      </div>
+
+      <header class="head sub" data-needs-bridge>
+        <svg class="i"><use href="#s-power"/></svg>
+        <div><h1>펫 끄기</h1><p>앱을 완전히 꺼요. 응용 프로그램에서 다시 열 수 있어요.</p></div>
+      </header>
+      <div class="card" data-needs-bridge>
+        <div class="row">
+          <div><b>펫 끄기</b><small>잠깐 치우려면 화면 → 펫 보이기를 끄는 쪽이 편해요.</small></div>
+          <button type="button" class="btn danger" data-app-act="quit">끄기</button>
         </div>
       </div>
     </section>
   </main>
 </div>
+<p class="toast" id="saved-note" role="status" aria-live="polite"></p>
 </body>
 </html>
