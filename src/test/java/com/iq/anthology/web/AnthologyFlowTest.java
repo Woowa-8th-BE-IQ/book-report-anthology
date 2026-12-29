@@ -800,6 +800,10 @@ class AnthologyFlowTest {
                 .getContentAsString()).doesNotContain("곧 나가요");
 
         // 개인 링크로 모임방에 바로 들어간다(설정의 '모임방 열기')
+        assertThat(editorView).contains("?to=library", "?to=bookmarks");
+        mvc.perform(get("/me/{token}", editor.getValue()).param("to", "bookmarks"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/anthologies/" + code + "/room/bookmarks"));
         mvc.perform(get("/me/{token}", editor.getValue()).param("to", "room"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/anthologies/" + code + "/room"));
     }

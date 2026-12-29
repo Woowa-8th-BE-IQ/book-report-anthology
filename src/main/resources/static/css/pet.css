@@ -82,9 +82,15 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-panel[hidden] { display: none; }
 .pet-head { display: flex; align-items: center; gap: 4px; padding: 6px 6px 0 8px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .pet-tabs { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.pet-tab { display: inline-flex; align-items: center; gap: 5px; max-width: 150px; padding: 7px 10px; border: 0; border-radius: 10px 10px 0 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.pet-tab { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; padding: 7px 10px; border: 0; border-radius: 10px 10px 0 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .pet-tab[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 -1px 0 var(--line) inset; }
 .pet-tab-title { overflow: hidden; text-overflow: ellipsis; }
+.pet-tab { flex: none; touch-action: none; }
+.pet-tab.dragging { background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--ink); cursor: grabbing; box-shadow: 0 2px 8px rgba(26,18,8,.18); position: relative; z-index: 1; }
+/* 문집 열기·참여: 탭 맨 끝에 붙어 함께 밀린다 */
+.pet-tab-add { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 2px 2px 3px 4px; padding: 0; border: 1px dashed var(--line); border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.pet-tab-add:hover, .pet-tab-add:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.pet-tab-add .i { width: 14px; height: 14px; }
 .pet-tab-badge { min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 .pet-tab-badge[hidden] { display: none; }
 .pet-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -246,6 +252,9 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 /* 꺼짐: 흐린 아이콘에 빗금. 켜짐: 주황 바탕에 흰 아이콘. 한눈에 구분되게 */
 .pet-sound { position: relative; display: grid; place-items: center; width: 28px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .15s, color .15s, opacity .15s; }
 .pet-sound[hidden] { display: none; }
+.pet-sound + .pet-sound { margin-left: 0; }
+.sound-close { flex: none; border: 0; background: none; font-size: 14px; color: var(--muted); cursor: pointer; padding: 4px 6px; }
+.sound-close:hover { color: var(--accent); }
 .pet-sound .i { width: 16px; height: 16px; }
 .pet-sound::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 1.6px; border-radius: 1px; background: currentColor; transform: rotate(-35deg); }
 .pet-sound:hover { opacity: 1; color: var(--ink-soft); background: color-mix(in srgb, var(--ink) 6%, transparent); }
