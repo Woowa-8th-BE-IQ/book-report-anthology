@@ -9,9 +9,10 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * 꼬깃단: 덕후감 서재에 사는 하찮은 책 좋아하는 동물들. 참여자는 이 여덟 중 하나로 보인다.
+ * 꼬깃단: 덕후감 서재에 사는 하찮은 책 좋아하는 동물들. 참여자는 이 아홉 중 하나로 보인다.
  * 그림은 {@code critters/<slug>.svg}에 64×64 좌표의 조각으로 있다(바깥 svg 태그는 {@link Avatar}가 씌운다).
  * 순서는 덕후감 직급순(대표·전무·이사·본부장·팀장·대리·연구원·담당자)이고, 처음 참여한 사람부터 돌아가며 받는 순서다. 저장된 값은 slug라서 순서를 바꿔도 고른 캐릭터는 그대로다.
+ * 돌아가며 받는 것은 처음 여덟뿐이다({@link #ROTATION}). 나중에 온 친구(골골)는 직접 골라야 만난다.
  */
 public enum Critter {
 
@@ -37,7 +38,16 @@ public enum Critter {
                     + "그래도 제일 맛있게 읽는 건 꼼지예요."),
     HEDGEHOG("hedgehog", "따끔", "고슴도치", "프리허그 담당자", "허그 후 따끔하면 전액 환불", "예전엔 따끔했는데, 책 읽고 몽실해졌어요",
             "책을 읽다 보니 가시가 몽실몽실 부드러워졌어요. 그래도 머리에 꽂아 둔 연필 하나는 늘 세워 둬요. "
-                    + "좋은 생각이 떠오르면 바로 적으려고요.");
+                    + "좋은 생각이 떠오르면 바로 적으려고요."),
+    CAT("cat", "골골", "턱시도 고양이", "골골송 주임", "좋은 문장엔 자동으로 재생돼요", "책만 펴면 올라앉아서 골골골…",
+            "누가 책을 펼치면 꼭 그 위에 올라앉아요. 마음에 드는 문장을 깔고 앉으면 저도 모르게 골골송이 흘러나와요. "
+                    + "책 읽는 자리는 격식 있는 자리라 턱시도에 나비넥타이까지 매고 와요. 눈을 감은 건 자는 게 아니라 음미하는 중이에요.");
+
+    /**
+     * 고르지 않은 사람이 돌아가며 받는 캐릭터 수. 캐릭터가 늘어도 이 수는 그대로 둔다.
+     * 바꾸면 참여 순서로 받은 캐릭터가 모두 달라져, 이미 모임방에 앉은 사람들의 얼굴이 바뀐다.
+     */
+    static final int ROTATION = 8;
 
     private final String slug;
     private final String title;
@@ -72,8 +82,7 @@ public enum Critter {
 
     /** 고른 적 없으면 참여 순서대로 돌아가며 받는다. joinOrder는 0부터라 문집을 연 사람(0)은 뒤뚱. */
     public static Critter derived(int joinOrder) {
-        Critter[] all = values();
-        return all[Math.floorMod(joinOrder, all.length)];
+        return values()[Math.floorMod(joinOrder, ROTATION)];
     }
 
     public static Optional<Critter> find(String slug) {

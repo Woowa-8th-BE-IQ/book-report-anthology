@@ -4008,6 +4008,34 @@ function start() {
       d.hinge.position.y = 0.1; d.hingeY = 0.1; d.len = 1.2; d.head = 1.15;
       motion(d, { feet, face, extra: (person, dt, t, walking, w) => { pencil.rotation.z = -0.9 + (walking ? w * 0.15 : Math.sin(t * 2) * 0.05); } });
     },
+    // 골골(턱시도 고양이): 달걀처럼 동글한 먹빛 종이 한 덩어리. 흰 얼굴·가슴, 주황 나비넥타이, 세모 귀, 끝이 흰 꼬리, 품에 든 책.
+    // 앉거나 누워 읽으면 골골 떤다
+    cat(d, svgText) {
+      const FUR = 0x6E665F; const WHITE = 0xFFFDF8; const PINK = 0xF49A93; const BOW = 0xEE7A52; // 서고 조명에서는 그림의 먹빛이 까맣게 뭉쳐서 한 단계 밝힌다
+      const B = d.body; const H = d.hinge;
+      fold(B, lathe([[0, 0.1], [0.34, 0.14], [0.45, 0.36], [0.44, 0.6], [0.36, 0.82], [0.2, 0.96], [0, 1.0]], 8, 21), FUR, { sz: 0.92, ry: Math.PI / 8 });
+      // 턱시도의 흰 가슴과 배: 앞쪽에 붙인 종이 한 장
+      fold(B, ico(0.26, 1, 23, 0.015), WHITE, { y: 0.4, z: 0.25, sx: 0.95, sy: 1.1, sz: 0.62 });
+      [-1, 1].forEach((k) => { fold(B, new THREE.ConeGeometry(0.12, 0.26, 3), FUR, { x: k * 0.22, y: 1.0, rz: -k * 0.3 }); fold(B, new THREE.ConeGeometry(0.055, 0.14, 3), PINK, { x: k * 0.22, y: 0.99, z: 0.035, rz: -k * 0.3 }); });
+      // 얼굴: 흰 무늬·감은 눈·코·입·수염·볼터치를 그림에서 오려 붙인다(늘 눈을 감고 음미하는 얼굴이라 깜빡이는 판은 없다)
+      const face = sticker(B, svgText, { keep: '.blaze, .face, ellipse[fill="#F49A93"]', hide: '', box: [18.5, 28, 45.5, 43], w: 0.74, y: 0.7, z: 0.38, bend: 0.85 });
+      // 나비넥타이: 세모 둘과 매듭
+      const bow = new THREE.Group(); bow.position.set(0, 0.47, 0.43); B.add(bow);
+      [-1, 1].forEach((k) => fold(bow, new THREE.ConeGeometry(0.055, 0.1, 3), BOW, { x: k * 0.05, rz: k * Math.PI / 2, sz: 0.4 }));
+      fold(bow, ico(0.03, 0, 24, 0.004), BOW);
+      const tail = new THREE.Group(); tail.position.set(0.08, 0.2, -0.34); B.add(tail);
+      for (let i = 0; i < 6; i++) fold(tail, new THREE.CylinderGeometry(0.068 - i * 0.004, 0.072 - i * 0.004, 0.12, 6), i === 5 ? WHITE : FUR, { y: i * 0.105, z: -i * 0.03, x: i * i * 0.007, rx: -0.3 });
+      openBook(B, { y: 0.27, z: 0.44, w: 0.5, h: 0.3, tilt: -0.75 });
+      [-1, 1].forEach((k) => fold(B, ico(0.07), WHITE, { x: k * 0.22, y: 0.3, z: 0.43 }));
+      const feet = paperFeet(H, WHITE, { x: 0.15, r: 0.085 });
+      d.hinge.position.y = 0.1; d.hingeY = 0.1; d.len = 1.25; d.head = 1.3;
+      motion(d, { feet, face, extra: (person, dt, t, walking, w) => {
+        tail.rotation.z = Math.sin(t * (walking ? 5 : 1.1)) * (walking ? 0.2 : 0.28);
+        // 골골송: 앉거나 누워 읽을 때 몸이 아주 잘게 떤다
+        const purring = !walking && person.pose && person.pose !== 'up';
+        B.position.x = purring ? Math.sin(t * 46) * 0.004 : 0;
+      } });
+    },
     // 느릿(달팽이): 길쭉한 크림색 발, 우뚝 선 목과 더듬이 끝 눈, 등에 진 두루마리 집(문·창·굴뚝)
     snail(d, svgText) {
       const SKIN = 0xF3DDB8; const SHELL = 0xEFB585; const SHELL_IN = 0xD38E5B;
@@ -5154,7 +5182,7 @@ function start() {
     penguin: { f: 3.7, bob: 0.06, tilt: 0.2, squash: 0.04 }, duck: { f: 3.4, bob: 0.07, tilt: 0.14, squash: 0.05 },
     mole: { f: 4.6, bob: 0.03, tilt: 0.05, squash: 0.03 }, frog: { f: 2.4, bob: 0.3, tilt: 0.03, squash: 0.14, hop: true },
     raccoon: { f: 3.9, bob: 0.09, tilt: 0.06, squash: 0.04 }, bookworm: { f: 2.6, bob: 0.01, tilt: 0.02, squash: 0.16, inch: true },
-    hedgehog: { f: 6.0, bob: 0.04, tilt: 0.06, squash: 0.03 }, snail: { f: 1.6, bob: 0, tilt: 0.02, squash: 0.06, glide: true },
+    hedgehog: { f: 6.0, bob: 0.04, tilt: 0.06, squash: 0.03 }, cat: { f: 4.2, bob: 0.05, tilt: 0.04, squash: 0.03 }, snail: { f: 1.6, bob: 0, tilt: 0.02, squash: 0.06, glide: true },
     wood: { f: 3.6, bob: 0.07, tilt: 0.08, squash: 0.04 },
   };
   const BASIC = { f: 3.6, bob: 0.07, tilt: 0.07, squash: 0.04 };

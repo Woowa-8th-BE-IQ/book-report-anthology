@@ -18,7 +18,7 @@ class AvatarTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 24, 12, 0);
 
     @Test
-    void 여덟_캐릭터_모두_올바른_SVG이고_얼굴이_묶여_있다() {
+    void 캐릭터_모두_올바른_SVG이고_얼굴이_묶여_있다() {
         for (Critter critter : Critter.values()) {
             String svg = Avatar.svg(critter);
 
@@ -31,9 +31,9 @@ class AvatarTest {
 
     @Test
     void 캐릭터는_서로_다르고_이름과_주소가_겹치지_않는다() {
-        assertThat(Arrays.stream(Critter.values()).map(Avatar::svg).distinct()).hasSize(8);
-        assertThat(Arrays.stream(Critter.values()).map(Critter::slug).distinct()).hasSize(8);
-        assertThat(Arrays.stream(Critter.values()).map(Critter::title).distinct()).hasSize(8);
+        assertThat(Arrays.stream(Critter.values()).map(Avatar::svg).distinct()).hasSize(9);
+        assertThat(Arrays.stream(Critter.values()).map(Critter::slug).distinct()).hasSize(9);
+        assertThat(Arrays.stream(Critter.values()).map(Critter::title).distinct()).hasSize(9);
     }
 
     @Test
@@ -41,6 +41,9 @@ class AvatarTest {
         assertThat(Critter.derived(0)).isEqualTo(Critter.PENGUIN); // 문집을 연 사람
         assertThat(Critter.derived(1)).isEqualTo(Critter.SNAIL); // 두 번째는 인내심 전무
         assertThat(Critter.derived(8)).isEqualTo(Critter.PENGUIN);
+        // 나중에 온 골골은 돌아가며 받는 순서에 넣지 않는다(이미 받은 캐릭터가 바뀌지 않게). 직접 골라야 만난다
+        assertThat(java.util.stream.IntStream.range(0, 40).mapToObj(Critter::derived)).doesNotContain(Critter.CAT);
+        assertThat(Critter.of("cat")).isEqualTo(Critter.CAT);
         assertThat(Arrays.stream(new int[]{0, 1, 2, 3, 4, 5, 6, 7}).mapToObj(Critter::derived).distinct()).hasSize(8);
     }
 
