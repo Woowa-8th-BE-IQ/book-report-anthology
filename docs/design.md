@@ -121,7 +121,7 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | POST | `/anthologies/{code}/room/chat-in-book` | 내 말을 책에 실을지 `include=true/false` |
 | GET | `/out?url=` | 대화 속 바깥 링크 안내 화면 (눌러서 간다) |
 | POST | `/anthologies/{code}/room/read` | 여기까지 읽었다 `upTo=말 id` (뒤로 가지 않음) |
-| GET | `/anthologies/{code}/avatar` | 캐릭터 고르기 (꼬깃단 여덟 친구 중 하나) |
+| GET | `/anthologies/{code}/avatar` | 캐릭터 고르기 (꼬깃단 아홉 친구 중 하나) |
 | POST | `/anthologies/{code}/avatar` | 캐릭터 저장. `X-Room` 헤더면 JSON |
 | GET | `/avatars/v4/{slug}.svg` | 꼬깃단 그림 (오래 캐시, 그림을 고치면 판을 올림). 예전 `v3` 주소도 열린다 |
 | GET | `/characters` | 꼬깃단 소개 + 바탕화면 펫 설치 안내 |
@@ -197,7 +197,7 @@ OpenPDF로 A5(148×210mm) PDF를 만든다. 부크크, 교보문고 바로출판
 
 ### 모임방
 
-문집마다 방이 하나. 참여자는 꼬깃단(`Critter`, 여덟 마리) 중 하나로 책상에 둘러앉는다. 고르지 않으면 참여 순서대로 돌아가며 받는다(문집을 연 사람이 뒤뚱).
+문집마다 방이 하나. 참여자는 꼬깃단(`Critter`, 아홉 마리) 중 하나로 책상에 둘러앉는다. 고르지 않으면 참여 순서대로 처음 여덟이 돌아가며 받는다(나중에 더한 골골은 직접 골라야 한다. 돌아가는 수를 바꾸면 이미 받은 캐릭터가 모두 바뀐다)(문집을 연 사람이 뒤뚱).
 
 - 실시간은 SSE. `RoomHub`가 서버 메모리에 연결을 들고 `hello`·`presence`·`message`·`typing`을 보낸다.
 - 20초마다 `ping` 이벤트로 프록시가 연결을 끊지 않게 하고, 끊긴 연결을 걸러 낸다. 연결은 15분마다 새로 붙는다(EventSource가 자동으로).

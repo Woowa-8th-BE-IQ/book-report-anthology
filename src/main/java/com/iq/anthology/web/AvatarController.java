@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-/** 캐릭터: 꼬깃단 여덟 친구 소개, 그림, 내 캐릭터 고르기. */
+/** 캐릭터: 꼬깃단 아홉 친구 소개, 그림, 내 캐릭터 고르기. */
 @Controller
 public class AvatarController extends FormSupport {
 

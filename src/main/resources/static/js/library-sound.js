@@ -190,6 +190,10 @@
       burst(d, t, { freq: 3400 + side * 400, q: 3, level: 0.22, decay: 0.016 });
       tone(d, t, { freq: 260, to: 150, level: 0.07, attack: 0.001, decay: 0.025 });
     },
+    cat(d, t, side) { // 토독: 말랑한 발바닥이 소리 없이
+      burst(d, t, { type: 'lowpass', freq: 900 + side * 120, to: 380, level: 0.13, attack: 0.006, decay: 0.05 });
+      tone(d, t, { freq: 190, to: 110, level: 0.05, attack: 0.004, decay: 0.04 });
+    },
     snail(d, t) { // 미끈… 쪽: 점액이 마루에 붙었다 떨어진다
       burst(d, t, { freq: 360, to: 820, q: 3, level: 1.1, attack: 0.05, decay: 0.16 });
       burst(d, t + 0.17, { freq: 1600, q: 4, level: 0.3, attack: 0.002, decay: 0.03 });
@@ -199,7 +203,7 @@
       tone(d, t, { freq: 150, to: 70, level: 0.2, attack: 0.002, decay: 0.07 });
     },
   };
-  const CADENCE = { penguin: 0.27, duck: 0.3, mole: 0.22, frog: 0.42, raccoon: 0.26, bookworm: 0.4, hedgehog: 0.17, snail: 0.62 };
+  const CADENCE = { penguin: 0.27, duck: 0.3, mole: 0.22, frog: 0.42, raccoon: 0.26, bookworm: 0.4, hedgehog: 0.17, cat: 0.24, snail: 0.62 };
 
   const play = (sp, level, fn) => {
     const d = voice(sp, level);
