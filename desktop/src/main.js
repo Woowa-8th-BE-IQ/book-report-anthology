@@ -17,6 +17,7 @@ const ZONE = 62;
 let pet = null;
 let setup = null;
 let settings = null;
+let updatePrompt = null;
 let tray = null;
 let expanded = false;
 let flip = false; // 화면 위쪽이라 아바타를 창 위에 두고 말풍선을 아래로 띄우는 중
@@ -147,6 +148,54 @@ function bottomRight(size) {
   const area = screen.getPrimaryDisplay().workArea;
   return { x: area.x + area.width - size.width - 24, y: area.y + area.height - size.height };
 }
+
+// ───────── 새 버전 팝업 ─────────
+// 새 버전을 받아 두면 화면 오른쪽 위에 작은 창을 띄워 바로 업데이트하게 한다. 설정까지 들어가 누르는 사람은 드물다.
+// 쓰던 앱의 포커스는 뺏지 않는다(치던 글쇠가 단추를 누르지 않게). "나중에"를 누르면 몇 시간 뒤 다시 묻는다.
+const UPDATE_REMIND_MS = 4 * 60 * 60 * 1000;
+let promptedVersion = null; // 이번 실행에서 이미 물어본 버전
+let remindTimer = null;
+
+function showUpdatePrompt(version) {
+  clearTimeout(remindTimer);
+  if (updatePrompt) return;
+  const size = { width: 340, height: 150 };
+  const area = screen.getPrimaryDisplay().workArea;
+  updatePrompt = new BrowserWindow({
+    ...size, x: area.x + area.width - size.width - 16, y: area.y + 16,
+    frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, fullscreenable: false,
+    alwaysOnTop: true, show: false, title: '덕후감 펫 업데이트', backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  updatePrompt.setAlwaysOnTop(true, 'floating');
+  updatePrompt.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  guard(updatePrompt);
+  updatePrompt.loadFile(path.join(__dirname, 'update.html'), { query: { next: version, now: app.getVersion() } });
+  updatePrompt.once('ready-to-show', () => updatePrompt && updatePrompt.showInactive());
+  updatePrompt.on('closed', () => { updatePrompt = null; });
+}
+
+/** 업데이터가 상태를 바꿀 때마다 본다. 새 버전이 준비되면 버전마다 한 번 묻는다. */
+function watchUpdate(state) {
+  if (state.status === 'ready' && state.version && state.version !== promptedVersion) {
+    promptedVersion = state.version;
+    showUpdatePrompt(state.version);
+  }
+  if (state.status !== 'ready' && updatePrompt) updatePrompt.close();
+}
+
+ipcMain.on('update:answer', (event, now) => {
+  if (!updatePrompt || event.sender !== updatePrompt.webContents) return;
+  if (now && updater.apply({ relaunch: true })) { app.quit(); return; }
+  const version = updater.state().version;
+  updatePrompt.close();
+  // 나중에: 받아 둔 새 버전이 그대로면 몇 시간 뒤 다시 묻는다(끌 때는 어차피 바뀐다)
+  clearTimeout(remindTimer);
+  remindTimer = setTimeout(() => {
+    const state = updater.state();
+    if (state.status === 'ready' && state.version === version) showUpdatePrompt(version);
+  }, UPDATE_REMIND_MS);
+});
 
 // ───────── 설정 창 ─────────
 // 서버의 설정 화면(/pet/settings)을 보통 창으로 띄운다. 펫과 같은 쿠키·저장소를 써서 문집 목록과 화면 설정이 이어진다.
@@ -567,7 +616,9 @@ if (!app.requestSingleInstanceLock()) {
     buildTray();
     // 어느 앱을 쓰고 있든 단축키로 펫을 숨기고 다시 띄운다
     globalShortcut.register(TOGGLE_KEY, () => setPetVisible(!(pet && pet.isVisible())));
-    updater.start((state) => { refreshTray(); sendUpdate(state); sendSettings(); });
+    updater.start((state) => { refreshTray(); sendUpdate(state); sendSettings(); watchUpdate(state); });
+    // 개발 실행에서 팝업 모양을 볼 때: PET_SHOW_UPDATE=1.2.3 npm start
+    if (!app.isPackaged && process.env.PET_SHOW_UPDATE) setTimeout(() => showUpdatePrompt(process.env.PET_SHOW_UPDATE), 3000);
     watchBuild();
     setInterval(watchBuild, 5 * 60 * 1000);
     const config = readConfig();

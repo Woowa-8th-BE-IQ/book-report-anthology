@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('petApp', {
     act: (name) => ipcRenderer.send('settings:act', String(name || '')),
     onChange: (callback) => ipcRenderer.on('settings:state', (event, state) => callback(state)),
   },
+  // 새 버전 팝업(0.5.1부터)의 답: 지금 업데이트 / 나중에
+  answerUpdate: (now) => ipcRenderer.send('update:answer', Boolean(now)),
   submitLink: (text) => ipcRenderer.invoke('setup:submit', String(text || '')),
   applyUpdate: () => ipcRenderer.send('pet:apply-update'),
   onUpdate: (callback) => ipcRenderer.on('pet:update', (event, state) => callback({
