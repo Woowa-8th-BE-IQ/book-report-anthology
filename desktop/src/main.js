@@ -16,13 +16,14 @@ const ZONE = 62;
 
 let pet = null;
 let setup = null;
+let settings = null;
 let tray = null;
 let expanded = false;
 let flip = false; // 화면 위쪽이라 아바타를 창 위에 두고 말풍선을 아래로 띄우는 중
 let restoreTo = null; // 대화창을 열려고 펫이 내려왔으면, 접을 때 돌아갈 아바타 자리
 let dragging = false;
 let walking = null;
-let wanderOn = true;
+let wanderOn = true; // 켤 때 설정 파일에서 읽는다
 let wanderTimer = null;
 let refreshTray = () => {};
 // 펫 보이기·숨기기(오버레이): 숨겨도 앱은 켜져 있어 새 말을 계속 받는다. 숨긴 채로 두면 다음에 켤 때도 숨겨 둔다
@@ -147,6 +148,104 @@ function bottomRight(size) {
   return { x: area.x + area.width - size.width - 24, y: area.y + area.height - size.height };
 }
 
+// ───────── 설정 창 ─────────
+// 서버의 설정 화면(/pet/settings)을 보통 창으로 띄운다. 펫과 같은 쿠키·저장소를 써서 문집 목록과 화면 설정이 이어진다.
+
+function openSettings() {
+  if (settings) {
+    settings.show();
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    settings.focus();
+    return;
+  }
+  settings = new BrowserWindow({
+    width: 780, height: 620, minWidth: 520, minHeight: 420, title: '덕후감 펫 설정', show: false,
+    autoHideMenuBar: true, fullscreenable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  guard(settings);
+  const url = new URL('/pet/settings', BASE).toString();
+  settings.loadURL(url);
+  settings.webContents.on('did-fail-load', () => setTimeout(() => settings && settings.loadURL(url), 5000));
+  // 독 아이콘이 없는 앱이라 창이 다른 앱 뒤에 숨기 쉽다. 맨 앞으로 끌어온다.
+  settings.once('ready-to-show', () => {
+    settings.show();
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    settings.focus();
+  });
+  settings.on('closed', () => { settings = null; });
+}
+
+const fromSettings = (event) => Boolean(settings) && event.sender === settings.webContents;
+
+const TOGGLE_LABEL = process.platform === 'darwin' ? '⌃⌥⌘H' : 'Ctrl+Alt+Shift+H';
+function settingsState() {
+  const update = updater.state();
+  return {
+    version: app.getVersion(),
+    openAtLogin: app.getLoginItemSettings().openAtLogin,
+    wander: wanderOn,
+    visible: Boolean(pet && pet.isVisible()),
+    toggleKey: TOGGLE_LABEL,
+    update: { status: update.status, version: update.version, problem: update.error, progress: update.progress },
+  };
+}
+function sendSettings() {
+  if (settings && !settings.isDestroyed()) settings.webContents.send('settings:state', settingsState());
+}
+
+function setWander(on) {
+  wanderOn = Boolean(on);
+  if (!wanderOn) stopWalk();
+  writeConfig({ ...readConfig(), wander: wanderOn });
+}
+
+function goHome() {
+  if (!pet) return;
+  const { x, y } = bottomRight(pet.getBounds());
+  setFlip(false);
+  pet.setPosition(x, y);
+  savePosition();
+}
+
+ipcMain.on('pet:open-settings', (event) => {
+  if (pet && event.sender === pet.webContents) openSettings();
+});
+ipcMain.handle('settings:get', (event) => (fromSettings(event) ? settingsState() : null));
+ipcMain.on('settings:set', (event, key, value) => {
+  if (!fromSettings(event)) return;
+  if (key === 'openAtLogin') app.setLoginItemSettings({ openAtLogin: Boolean(value) });
+  if (key === 'wander') setWander(value);
+  if (key === 'visible') setPetVisible(Boolean(value));
+  refreshTray();
+  sendSettings();
+});
+ipcMain.on('settings:act', (event, name) => {
+  if (!fromSettings(event)) return;
+  if (name === 'home') goHome();
+  if (name === 'check-update') updater.check();
+  if (name === 'apply-update' && updater.apply({ relaunch: true })) app.quit();
+  if (name === 'quit') app.quit();
+});
+// 설정 창에서 펫에게 시키는 일(문집 열기·참여, 배경음)
+ipcMain.on('settings:command', (event, name) => {
+  if (!fromSettings(event) || !pet || !['create', 'sound', 'chat', 'dress'].includes(name)) return;
+  if (!pet.isVisible()) setPetVisible(true);
+  pet.webContents.send('pet:command', name);
+});
+// 펫에서 빼거나 나간 문집의 개인 링크는 잊는다(다음에 켤 때 그 링크로 다시 들어가지 않게)
+ipcMain.on('settings:forget-link', (event, link) => {
+  if (!fromSettings(event)) return;
+  const gone = personalLink(link);
+  if (!gone) return;
+  const config = readConfig();
+  const { link: _legacy, ...rest } = config;
+  writeConfig({ ...rest, links: linksOf(config).filter((each) => each !== gone), linked: true });
+});
+
+/** 펫 화면 주소. 개인 링크가 있으면 그 링크로 들어가 출입증을 다시 심고, 없으면 가진 출입증만으로 연다. */
+const petUrl = (link) => (link ? `${link}?to=pet` : new URL('/pet', BASE).toString());
+
 function openPet(link) {
   if (pet) pet.destroy();
   const config = readConfig();
@@ -167,7 +266,7 @@ function openPet(link) {
   pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   pet.setIgnoreMouseEvents(true, { forward: true });
   guard(pet);
-  pet.loadURL(`${link}?to=pet`);
+  pet.loadURL(petUrl(link));
   pet.once('ready-to-show', () => { if (!readConfig().hidden) pet.showInactive(); });
   pet.webContents.on('did-finish-load', () => {
     sendUpdate(updater.state());
@@ -180,7 +279,7 @@ function openPet(link) {
     if (config.lastVersion !== app.getVersion()) writeConfig({ ...config, lastVersion: app.getVersion() });
   });
   // 서버가 잠들어 있거나 인터넷이 끊겼으면 잠시 뒤 다시 시도한다.
-  pet.webContents.on('did-fail-load', () => setTimeout(() => pet && pet.loadURL(`${link}?to=pet`), 15000));
+  pet.webContents.on('did-fail-load', () => setTimeout(() => pet && pet.loadURL(petUrl(link)), 15000));
   pet.on('closed', () => { pet = null; stopWalk(); });
   expanded = false;
   scheduleWander();
@@ -345,6 +444,7 @@ function setPetVisible(on) {
     pet.hide();
   }
   refreshTray();
+  sendSettings();
 }
 
 ipcMain.on('pet:relink', () => openSetup());
@@ -395,7 +495,7 @@ ipcMain.handle('setup:submit', (event, text) => {
   const links = linksOf(config).filter((existing) => existing !== link);
   links.push(link);
   const { link: _legacy, ...rest } = config;
-  writeConfig({ ...rest, links });
+  writeConfig({ ...rest, links, linked: true });
   // 링크를 열면 이 문집의 출입증이 펫에 하나 더 쌓이고, 펫 화면에 탭이 하나 늘어난다
   if (pet) pet.loadURL(`${link}?to=pet`); else openPet(link);
   setup.close();
@@ -437,23 +537,14 @@ function buildTray() {
       { type: 'separator' },
       { label: unseen ? '펫 보이기 · 새 말 있음' : '펫 보이기', type: 'checkbox', checked: Boolean(pet && pet.isVisible()),
         accelerator: TOGGLE_KEY, registerAccelerator: false, click: (item) => setPetVisible(item.checked) },
-      { label: '산책하기', type: 'checkbox', checked: wanderOn, click: (item) => { wanderOn = item.checked; if (!wanderOn) stopWalk(); } },
-      { label: '제자리로', click: () => {
-        if (!pet) return;
-        const { x, y } = bottomRight(pet.getBounds());
-        setFlip(false);
-        pet.setPosition(x, y);
-        savePosition();
-      } },
-      { type: 'separator' },
       { label: '대화창 열기', click: () => command('chat') },
-      { label: '캐릭터 바꾸기', click: () => command('dress') },
       { label: '모임방 열기 (브라우저)', click: () => openRoom() },
       { type: 'separator' },
       { label: '문집 열기·참여…', click: () => command('create') },
       { label: '개인 링크로 연결…', click: () => openSetup() },
-      { label: '로그인할 때 열기', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
-        click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
+      { type: 'separator' },
+      // 산책·제자리로·로그인할 때 열기·캐릭터·문집 관리는 설정 창에 모았다
+      { label: '설정…', accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => openSettings() },
       { type: 'separator' },
       { label: '펫 끄기', role: 'quit' },
     ]));
@@ -476,11 +567,16 @@ if (!app.requestSingleInstanceLock()) {
     buildTray();
     // 어느 앱을 쓰고 있든 단축키로 펫을 숨기고 다시 띄운다
     globalShortcut.register(TOGGLE_KEY, () => setPetVisible(!(pet && pet.isVisible())));
-    updater.start((state) => { refreshTray(); sendUpdate(state); });
+    updater.start((state) => { refreshTray(); sendUpdate(state); sendSettings(); });
     watchBuild();
     setInterval(watchBuild, 5 * 60 * 1000);
-    const links = linksOf(readConfig());
-    if (links.length) openPet(links.at(-1)); else openSetup();
+    const config = readConfig();
+    wanderOn = config.wander !== false;
+    const links = linksOf(config);
+    // 개인 링크를 모두 뺐어도 펫에서 연 문집의 출입증은 남아 있을 수 있다. 연결한 적이 있으면 펫부터 띄운다
+    if (links.length) openPet(links.at(-1));
+    else if (config.linked) openPet(null);
+    else openSetup();
   });
   app.on('window-all-closed', (event) => event.preventDefault()); // 트레이에 남는다
   app.on('will-quit', () => globalShortcut.unregisterAll());

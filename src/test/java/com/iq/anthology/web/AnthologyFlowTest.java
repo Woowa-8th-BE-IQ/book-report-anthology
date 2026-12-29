@@ -740,4 +740,67 @@ class AnthologyFlowTest {
         mvc.perform(post(autosave).cookie(editor).param("title", "가제").param("body", "예전 화면"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void 펫_설정에서_문집을_관리한다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "설정 문집").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie editor = opened.getResponse().getCookie("ab_" + code);
+        Cookie potato = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+        Cookie goguma = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "고구마"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+
+        // 출입증이 없으면 빈 화면, 있으면 그 문집이 보인다. 엮은이에게만 내보내기가 보인다
+        mvc.perform(get("/pet/settings")).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("연결된 문집이 없어요")));
+        String editorView = mvc.perform(get("/pet/settings").cookie(editor)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(editorView).contains("설정 문집", "data-act=\"remove\"", "엮은이는 문집에서 나갈 수 없어요");
+        assertThat(editorView).doesNotContain("data-act=\"leave\"");
+        String potatoView = mvc.perform(get("/pet/settings").cookie(potato))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(potatoView).contains("data-act=\"leave\"").doesNotContain("data-act=\"remove\"");
+        java.util.regex.Matcher member = java.util.regex.Pattern
+                .compile("data-member=\"(\\d+)\" data-name=\"고구마\"").matcher(editorView);
+        assertThat(member.find()).isTrue();
+        String gogumaId = member.group(1);
+
+        // 참여자는 남을 내보내지 못하고, 엮은이는 나가지 못한다
+        mvc.perform(post("/pet/settings/{code}/members/{id}/remove", code, gogumaId).cookie(potato))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/pet/settings/{code}/leave", code).cookie(editor))
+                .andExpect(status().isUnprocessableEntity());
+        // 다른 사이트가 시킨 요청은 막힌다
+        mvc.perform(post("/pet/settings/{code}/leave", code).cookie(potato).header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(status().isForbidden());
+
+        // 엮은이가 링크를 다시 만들면 옛 출입증은 막힌다
+        mvc.perform(post("/pet/settings/{code}/members/{id}/reissue", code, gogumaId).cookie(editor))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/me/")));
+        mvc.perform(get("/anthologies/{code}/room", code).cookie(goguma)).andExpect(status().is3xxRedirection());
+        mvc.perform(post("/pet/settings/{code}/members/{id}/remove", code, gogumaId).cookie(editor))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("고구마")));
+
+        // 스스로 나가면 출입증이 지워지고 문집에서도 빠진다
+        mvc.perform(post("/anthologies/{code}/room/messages", code).cookie(potato).header("X-Room", "1")
+                        .param("body", "곧 나가요"))
+                .andExpect(status().isOk());
+        MvcResult left = mvc.perform(post("/pet/settings/{code}/leave", code).cookie(potato))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(left.getResponse().getCookie("ab_" + code).getMaxAge()).isZero();
+        String after = mvc.perform(get("/pet/settings").cookie(editor)).andReturn().getResponse().getContentAsString();
+        assertThat(after).contains("참여자 1명").doesNotContain("감자");
+        assertThat(mvc.perform(get("/anthologies/{code}/room", code).cookie(editor)).andReturn().getResponse()
+                .getContentAsString()).doesNotContain("곧 나가요");
+
+        // 개인 링크로 모임방에 바로 들어간다(설정의 '모임방 열기')
+        mvc.perform(get("/me/{token}", editor.getValue()).param("to", "room"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/anthologies/" + code + "/room"));
+    }
 }

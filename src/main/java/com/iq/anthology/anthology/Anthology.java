@@ -146,6 +146,19 @@ public class Anthology {
         return target;
     }
 
+    /**
+     * 스스로 문집에서 나간다. 모집 중일 때만. 내 글과 답글도 함께 사라진다.
+     * 엮은이는 나갈 수 없다(문집을 맡을 사람이 없어진다).
+     */
+    public Contributor leave(Contributor requester) {
+        requireCollecting("마감한 문집에서는 나갈 수 없어요. 책에 글이 실려 있어서예요.");
+        if (requester.isEditor()) {
+            throw DomainException.rule("엮은이는 문집에서 나갈 수 없어요.");
+        }
+        contributors.remove(requester);
+        return requester;
+    }
+
     private static List<String> splitLines(String text) {
         if (text == null) {
             return List.of();
