@@ -797,7 +797,12 @@
       input.style.height = Math.min(input.scrollHeight, 112) + 'px';
       input.style.overflowY = input.scrollHeight > 112 ? 'auto' : 'hidden';
     };
-    input.addEventListener('input', fit);
+    // 한글을 조합하는 동안에는 높이를 건드리지 않는다(자모마다 칸을 다시 재면 조합이 끊길 수 있다).
+    // 글자가 완성될 때마다 한 번 맞춘다.
+    let composing = false;
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; fit(); });
+    input.addEventListener('input', (event) => { if (!composing && !event.isComposing) fit(); });
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
         event.preventDefault();
@@ -806,9 +811,6 @@
     });
     // 보내는 순간 입력칸을 비우고, 연달아 보내면 차례로 줄 세운다.
     // (예전에는 서버 답이 온 뒤에 비워서, 그사이 친 다음 말의 앞부분이 함께 지워져 잘린 채 보내졌다)
-    let composing = false;
-    input.addEventListener('compositionstart', () => { composing = true; });
-    input.addEventListener('compositionend', () => { composing = false; });
     let queue = Promise.resolve();
     // 보낼 사진: 단추로 고르거나 입력칸에 붙여 넣는다. 한 번에 한 장.
     const photoButton = form.querySelector('.pet-photo-btn');
