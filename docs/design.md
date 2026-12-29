@@ -144,6 +144,8 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | POST | `/anthologies/{code}/library/spot` | 서고 안 자리·상태 `x,y,seat,status,place,level,pose` (저장 안 함, 자리가 찼으면 409) |
 | POST | `/anthologies/{code}/library/act` | 서고 몸짓 `act=bow·stretch·flip` (저장 안 함) |
 
+책(EPUB·PDF)을 내려받을 때는 원고를 읽고 내려받은 것을 적는 동안만 트랜잭션을 연다. 조판은 몇 초씩 걸리는 계산이라 그 밖에서 한다(안에서 하면 그동안 DB 커넥션을 붙든다). 같은 책은 한 번에 하나만 찍고, 원고가 그대로면 찍어 둔 것을 내준다(`Press`. 최근 6권, 4MB 이하만 들고 있는다).
+
 폼은 PRG. 규칙 위반(422)·충돌(409)은 입력값을 들고 폼으로 돌아가고, 권한(403)·없음(404)은 오류 화면으로 간다.
 
 ## 6. EPUB
