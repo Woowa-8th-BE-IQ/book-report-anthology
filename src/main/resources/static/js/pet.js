@@ -26,8 +26,19 @@
   });
   document.querySelector('[data-pet="relink"]')?.addEventListener('click', () => (app.addAnthology || app.relink)());
 
+  // 설정 창: 새 펫 앱은 따로 창으로, 브라우저는 새 탭으로 연다. 예전 펫 앱은 열 길이 없어 메뉴에 예전 항목을 남긴다.
+  const canOpenSettings = !window.petApp || Boolean(window.petApp.openSettings);
+  const openSettings = () => {
+    if (window.petApp?.openSettings) window.petApp.openSettings();
+    else window.open('/pet/settings', '_blank');
+  };
+
   const stage = document.getElementById('pet-stage');
-  if (!stage) return;
+  if (!stage) {
+    // 연결된 문집이 없는 화면: 설정 창에서 문집을 열거나 참여하면 다시 그린다
+    window.addEventListener('storage', (event) => { if (event.key === 'pet-changed') window.location.replace('/pet'); });
+    return;
+  }
 
   const avatar = document.getElementById('pet-avatar');
   const face = avatar.querySelector('.pet-face');
@@ -240,6 +251,16 @@
   };
   applyGait(gaitOn());
 
+  // 설정 창이 있으면 메뉴에는 '설정…' 하나만 두고, 밝기·걸음 효과·펫에서 빼기는 설정 창에서 한다
+  menu.querySelectorAll('[data-legacy]').forEach((item) => { item.hidden = canOpenSettings; });
+  menu.querySelectorAll('[data-menu="settings"]').forEach((item) => { item.hidden = !canOpenSettings; });
+  // 설정 창에서 바꾼 것을 바로 따라간다(같은 저장소를 쓴다)
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'pet-theme') applyTheme(themeNow());
+    if (event.key === 'pet-gait') applyGait(event.newValue === 'on');
+    if (event.key === 'pet-changed') refreshWhenIdle(); // 문집을 빼거나 나갔다: 쓰던 말이 없을 때 다시 그린다
+  });
+
   menu.addEventListener('click', async (event) => {
     const item = event.target.closest('[data-menu]');
     if (!item) return;
@@ -250,6 +271,7 @@
     switch (item.dataset.menu) {
       case 'dress': expand(true); openDresser(); break;
       case 'sound': expand(true); openSounds(); break;
+      case 'settings': openSettings(); break;
       case 'bookmarks': window.open(current().element.dataset.bookmarks, '_blank'); break;
       case 'library': window.open(current().element.dataset.library, '_blank'); break;
       case 'focus': select(item.dataset.code); expand(true); closeDresser(); closeCreator(); closeSounds(); break;
@@ -281,6 +303,7 @@
     if (command === 'chat') expand(true);
     if (command === 'menu') openMenu();
     if (command === 'create') { expand(true); openCreator(); }
+    if (command === 'sound') { expand(true); openSounds(); }
     if (command === 'collapse') expand(false); // 펫을 숨길 때는 펼친 대화창을 접어 둔다
   });
 

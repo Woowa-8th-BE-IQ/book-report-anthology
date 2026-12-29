@@ -145,4 +145,34 @@ class AnthologyTest {
         assertThat(anthology.daysUntilDue(LocalDate.of(2026, 10, 20))).contains(41L);
         assertThat(anthology.daysUntilDue(LocalDate.of(2026, 12, 1))).isEmpty();
     }
+
+    @Nested
+    class 나가기 {
+
+        @Test
+        void 참여자는_모집_중에_스스로_나갈_수_있다() {
+            Anthology anthology = anthologyWithThree();
+
+            anthology.leave(potato(anthology));
+
+            assertThat(anthology.contributors()).hasSize(2);
+        }
+
+        @Test
+        void 엮은이는_나갈_수_없다() {
+            Anthology anthology = anthologyWithThree();
+
+            assertThatThrownBy(() -> anthology.leave(anthology.editor()))
+                    .extracting("type").isEqualTo(ErrorType.RULE_VIOLATION);
+        }
+
+        @Test
+        void 마감한_문집에서는_나갈_수_없다() {
+            Anthology anthology = anthologyWithThree();
+            anthology.close(anthology.editor(), 2, NOW);
+
+            assertThatThrownBy(() -> anthology.leave(potato(anthology)))
+                    .hasMessageContaining("마감한 문집");
+        }
+    }
 }

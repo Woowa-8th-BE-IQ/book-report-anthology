@@ -208,6 +208,18 @@ public class EssayService {
         return removed.nickname();
     }
 
+    /** 참여자가 스스로 나간다. 내 글·답글·기록도 함께 지운다. 나간 사람을 돌려준다. */
+    @Transactional
+    public Contributor leave(String code, String token) {
+        Anthology anthology = locked(code);
+        Contributor left = anthology.leave(AnthologyService.requireContributor(anthology, token));
+        replyRepository.deleteAllAround(left.id());
+        essayRepository.deleteByContributor(left.id());
+        activityLog.forgetContributor(left.id());
+        anthologyRepository.deleteContributor(left.id());
+        return left;
+    }
+
     @Transactional(readOnly = true)
     public Shelf shelf(Anthology anthology) {
         List<Essay> essays = essayRepository.findByAnthologyId(anthology.id());

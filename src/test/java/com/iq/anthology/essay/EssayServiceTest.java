@@ -230,4 +230,21 @@ class EssayServiceTest {
             assertThat(replied.body()).isEqualTo("잘 읽었어요");
         });
     }
+
+    @Test
+    void 스스로_나가면_내_글과_자리가_사라진다() {
+        essayService.save(editor.code(), potato.token(), "감자의 글", null, LONG_BODY, true);
+
+        com.iq.anthology.anthology.Contributor left = essayService.leave(editor.code(), potato.token());
+
+        assertThat(left.nickname()).isEqualTo("감자");
+        assertThat(anthologyService.get(editor.code()).contributors()).hasSize(1);
+        assertThat(shelf().essays()).isEmpty();
+    }
+
+    @Test
+    void 엮은이는_스스로_나갈_수_없다() {
+        assertThatThrownBy(() -> essayService.leave(editor.code(), editor.token()))
+                .extracting("type").isEqualTo(ErrorType.RULE_VIOLATION);
+    }
 }

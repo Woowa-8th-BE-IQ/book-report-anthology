@@ -27,6 +27,7 @@
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.2 3.2a.5.5 0 0 1-.8-.4V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10.5h8M8 13.5h5"/></symbol>
     <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-7.8 7.8-5-5z"/><path d="M6.7 12.3c-2.2.3-3 2-3 3.7 0 1.6-.7 2.6-1.2 3 2.6.6 6.2.2 7.7-1.7.9-1.1.8-2.4.2-3.3"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M5 17.5a2 2 0 0 1 2-2h10.5M13 4.5v6l1.8-1.4 1.7 1.4v-6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
     <symbol id="i-leave" viewBox="0 0 24 24"><path d="M13.5 4.5H7a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 7 19.5h6.5"/><path d="M11 12h9M17 9l3 3-3 3"/></symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.6a7.5 7.5 0 1 0 9.6 0"/></symbol>
@@ -234,14 +235,15 @@
     </div>
     <hr>
     <button type="button" role="menuitem" data-menu="add"><svg class="i"><use href="#i-plus"/></svg><span>문집 열기·참여…</span></button>
-    <button type="button" role="menuitem" data-menu="leave"><svg class="i"><use href="#i-leave"/></svg><span class="leave-label">이 문집 펫에서 빼기</span></button>
+    <button type="button" role="menuitem" data-menu="leave" data-legacy><svg class="i"><use href="#i-leave"/></svg><span class="leave-label">이 문집 펫에서 빼기</span></button>
     <hr>
     <button type="button" role="menuitem" data-menu="dress"><svg class="i"><use href="#i-brush"/></svg><span>캐릭터 바꾸기</span></button>
     <button type="button" role="menuitem" data-menu="sound"><svg class="i"><use href="#i-headphones"/></svg><span>배경음</span></button>
     <button type="button" role="menuitem" data-menu="library"><svg class="i"><use href="#i-library"/></svg><span>꼬깃 서고 가기</span></button>
     <button type="button" role="menuitem" data-menu="bookmarks"><svg class="i"><use href="#i-mark"/></svg><span>책갈피 모음</span></button>
-    <button type="button" role="menuitem" data-menu="theme"><svg class="i"><use href="#i-theme"/></svg><span>화면 밝기 · <b class="theme-label">자동</b></span></button>
-    <button type="button" role="menuitem" data-menu="gait"><svg class="i"><use href="#i-brush"/></svg><span>걸음 효과 · <b class="gait-label">꺼짐</b></span></button>
+    <button type="button" role="menuitem" data-menu="theme" data-legacy><svg class="i"><use href="#i-theme"/></svg><span>화면 밝기 · <b class="theme-label">자동</b></span></button>
+    <button type="button" role="menuitem" data-menu="gait" data-legacy><svg class="i"><use href="#i-brush"/></svg><span>걸음 효과 · <b class="gait-label">꺼짐</b></span></button>
+    <button type="button" role="menuitem" data-menu="settings" hidden><svg class="i"><use href="#i-gear"/></svg><span>설정…</span></button>
     <hr>
     <button type="button" role="menuitem" data-menu="quit" class="quiet"><svg class="i"><use href="#i-power"/></svg><span>펫 끄기</span></button>
   </div>
