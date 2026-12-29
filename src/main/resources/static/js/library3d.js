@@ -4017,7 +4017,7 @@ function start() {
       // 턱시도의 흰 가슴과 배: 앞쪽에 붙인 종이 한 장
       fold(B, ico(0.26, 1, 23, 0.015), WHITE, { y: 0.4, z: 0.25, sx: 0.95, sy: 1.1, sz: 0.62 });
       [-1, 1].forEach((k) => { fold(B, new THREE.ConeGeometry(0.12, 0.26, 3), FUR, { x: k * 0.22, y: 1.0, rz: -k * 0.3 }); fold(B, new THREE.ConeGeometry(0.055, 0.14, 3), PINK, { x: k * 0.22, y: 0.99, z: 0.035, rz: -k * 0.3 }); });
-      // 얼굴: 흰 무늬·감은 눈·코·입·수염·볼터치를 그림에서 오려 붙인다(늘 눈을 감고 음미하는 얼굴이라 깜빡이는 판은 없다)
+      // 얼굴: 흰 무늬·코·입·수염·볼터치를 그림에서 오려 붙인다(눈은 그리지 않는다. 그래서 깜빡이는 판도 없다)
       const face = sticker(B, svgText, { keep: '.blaze, .face, ellipse[fill="#F49A93"]', hide: '', box: [18.5, 28, 45.5, 43], w: 0.74, y: 0.7, z: 0.38, bend: 0.85 });
       // 나비넥타이: 세모 둘과 매듭
       const bow = new THREE.Group(); bow.position.set(0, 0.47, 0.43); B.add(bow);
