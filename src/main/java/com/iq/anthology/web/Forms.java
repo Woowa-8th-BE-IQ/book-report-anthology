@@ -126,4 +126,33 @@ public final class Forms {
             body = Forms.clip(body, com.iq.anthology.novel.Passage.BODY_MAX * 2);
         }
     }
+
+    /** 등장인물 한 사람: 이름, 한 줄 소개, 성격 키워드(쉼표로 나눔), 원하는 것, 두려워하는 것. */
+    public static class Person implements Returnable {
+        private String name;
+        private String summary;
+        private String traits;
+        private String want;
+        private String fear;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getSummary() { return summary; }
+        public void setSummary(String summary) { this.summary = summary; }
+        public String getTraits() { return traits; }
+        public void setTraits(String traits) { this.traits = traits; }
+        public String getWant() { return want; }
+        public void setWant(String want) { this.want = want; }
+        public String getFear() { return fear; }
+        public void setFear(String fear) { this.fear = fear; }
+
+        @Override
+        public void clip() {
+            name = Forms.clip(name, SHORT_FIELD_KEEP);
+            summary = Forms.clip(summary, SHORT_FIELD_KEEP);
+            traits = Forms.clip(traits, SHORT_FIELD_KEEP);
+            want = Forms.clip(want, SHORT_FIELD_KEEP);
+            fear = Forms.clip(fear, SHORT_FIELD_KEEP);
+        }
+    }
 }

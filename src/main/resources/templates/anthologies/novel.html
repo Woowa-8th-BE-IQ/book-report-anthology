@@ -42,6 +42,7 @@
         <a class="btn" th:href="@{/anthologies/{code}/novels/{id}/novel.epub(code=${a.code()}, id=${novel.id()})}">EPUB 받기</a>
         <a class="btn ghost" th:href="@{/anthologies/{code}/novels/{id}/novel.pdf(code=${a.code()}, id=${novel.id()})}">인쇄용 PDF · A5</a>
       </div>
+      <p class="hint" th:unless="${cast.empty()}"><a th:href="@{/anthologies/{code}/novels/{id}/cast(code=${a.code()}, id=${novel.id()})}">등장인물과 관계도 보기 →</a></p>
       <p class="pdf-missing" th:if="${pdfUnprintable != null and !pdfUnprintable.isEmpty()}">
         PDF에 그대로 찍히지 않는 글자가 있어요:
         <th:block th:each="letter, stat : ${pdfUnprintable}" th:if="${stat.index < 20}"><span th:text="${letter}">😀</span> </th:block><br>
@@ -51,6 +52,26 @@
 
     <!-- ───────── 쓰는 중 ───────── -->
     <section class="paper novel-desk" id="write" th:unless="${novel.finished()}">
+
+      <!-- 등장인물 요약: 쓰면서 설정을 확인한다. 고치기와 관계도는 인물 수첩에서 -->
+      <details class="novel-cast" th:unless="${cast.empty()}">
+        <summary th:text="|등장인물 ${cast.characters().size()}명|">등장인물</summary>
+        <ul>
+          <li th:each="person : ${cast.characters()}">
+            <b th:text="${person.name()}">이름</b>
+            <span th:if="${person.summary() != null}" th:text="|· ${person.summary()}|">· 소개</span>
+            <em th:unless="${person.traits().isEmpty()}" th:text="${person.traitsText()}">키워드</em><br>
+            <span th:if="${person.want() != null}" th:text="|원하는 것: ${person.want()}|">원하는 것</span>
+            <span th:if="${person.fear() != null}" th:text="|· 두려운 것: ${person.fear()}|">두려운 것</span>
+            <th:block th:each="line : ${cast.linesFrom(person.id())}"><br><span th:text="|→ ${line.to()}: ${line.label()}|">→ 나래: 짝사랑</span></th:block>
+          </li>
+        </ul>
+        <a class="cast-open" th:href="@{/anthologies/{code}/novels/{id}/cast(code=${a.code()}, id=${novel.id()})}">인물 수첩·관계도 열기 →</a>
+      </details>
+      <p class="hint" th:if="${cast.empty() and cast.editable()}">
+        <a th:href="@{/anthologies/{code}/novels/{id}/cast(code=${a.code()}, id=${novel.id()})}">등장인물과 관계도 만들기 →</a>
+        둘이 같은 인물을 보고 쓸 수 있어요.
+      </p>
 
       <!-- 상대가 끝내자고 했다 -->
       <div class="novel-ask" id="end" th:if="${novel.endProposedByOther()}">

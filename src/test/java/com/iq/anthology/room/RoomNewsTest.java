@@ -35,7 +35,7 @@ class RoomNewsTest {
 
     private static com.iq.anthology.novel.NovelService novels(AnthologyService anthologyService, Clock clock) {
         return new com.iq.anthology.novel.NovelService(anthologyService, new com.iq.anthology.fake.FakeNovelRepository(),
-                clock, event -> { });
+                new com.iq.anthology.fake.FakeCastRepository(), clock, event -> { });
     }
 
     private record Setup(FakeAnthologyRepository anthologies, AnthologyService service, Admission editor,

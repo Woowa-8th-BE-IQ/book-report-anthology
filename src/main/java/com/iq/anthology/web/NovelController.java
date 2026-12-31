@@ -3,7 +3,12 @@ package com.iq.anthology.web;
 import com.iq.anthology.anthology.Contributor;
 import com.iq.anthology.book.BookService;
 import com.iq.anthology.book.NovelBooks;
+import com.iq.anthology.novel.Cast;
+import com.iq.anthology.novel.Character;
 import com.iq.anthology.novel.Novel;
+import com.iq.anthology.novel.NovelService.Casting;
+import com.iq.anthology.novel.Relation;
+import com.iq.anthology.support.Texts;
 import com.iq.anthology.novel.NovelService;
 import com.iq.anthology.novel.NovelService.Reading;
 import com.iq.anthology.novel.NovelService.Shelf;
@@ -91,6 +96,7 @@ public class NovelController extends FormSupport {
         }
         model.addAttribute("a", reading.anthology());
         model.addAttribute("novel", new NovelView(reading.anthology(), reading.me(), reading.novel()));
+        model.addAttribute("cast", new CastView(novelService.castOf(reading.novel()), reading.me()));
         model.addAttribute("bodyMax", Passage.BODY_MAX);
         model.addAttribute("pdfUnprintable", novelBooks.pdfUnprintable(reading));
         return "anthologies/novel";
@@ -141,6 +147,109 @@ public class NovelController extends FormSupport {
             novelService.keepWriting(code, cookies.read(request, code), novelId);
             redirect.addFlashAttribute("notice", "더 쓰기로 했어요.");
             return "redirect:" + back + "#write";
+        });
+    }
+
+    // ───────── 인물 수첩: 등장인물과 관계도 ─────────
+
+    @GetMapping("/anthologies/{code}/novels/{novelId}/cast")
+    public String cast(@PathVariable String code, @PathVariable Long novelId, HttpServletRequest request,
+                       Model model) {
+        Casting casting;
+        try {
+            casting = novelService.cast(code, cookies.read(request, code), novelId);
+        } catch (DomainException e) {
+            if (e.type() == ErrorType.FORBIDDEN) {
+                return "redirect:/anthologies/" + code;
+            }
+            throw e;
+        }
+        model.addAttribute("a", casting.anthology());
+        model.addAttribute("novel", new NovelView(casting.anthology(), casting.me(), casting.novel()));
+        model.addAttribute("cast", new CastView(casting.cast(), casting.me()));
+        if (!model.containsAttribute("person")) {
+            model.addAttribute("person", new Forms.Person());
+        }
+        model.addAttribute("limits", Map.of("name", Character.NAME_MAX, "summary", Character.SUMMARY_MAX,
+                "motive", Character.MOTIVE_MAX, "label", Relation.LABEL_MAX, "people", Cast.CHARACTERS_MAX,
+                "traits", Character.TRAITS_MAX));
+        return "anthologies/cast";
+    }
+
+    @PostMapping("/anthologies/{code}/novels/{novelId}/cast/characters")
+    public String addCharacter(@PathVariable String code, @PathVariable Long novelId, Forms.Person person,
+                               HttpServletRequest request, RedirectAttributes redirect) {
+        String back = "/anthologies/" + code + "/novels/" + novelId + "/cast";
+        return attempt(redirect, back + "#add", "person", person, () -> {
+            Character character = novelService.addCharacter(code, cookies.read(request, code), novelId,
+                    person.getName(), person.getSummary(), person.getTraits(), person.getWant(), person.getFear());
+            redirect.addFlashAttribute("notice", character.name() + Texts.josa(character.name(), "을", "를")
+                    + " 더했어요. 판에서 끌어 자리를 잡고, 다른 인물과 이어 보세요.");
+            return "redirect:" + back + "#board";
+        });
+    }
+
+    @PostMapping("/anthologies/{code}/novels/{novelId}/cast/characters/{characterId}")
+    public String describeCharacter(@PathVariable String code, @PathVariable Long novelId,
+                                    @PathVariable Long characterId, Forms.Person person,
+                                    HttpServletRequest request, RedirectAttributes redirect) {
+        String back = "/anthologies/" + code + "/novels/" + novelId + "/cast";
+        return attempt(redirect, back + "#person-" + characterId, null, null, () -> {
+            novelService.describeCharacter(code, cookies.read(request, code), novelId, characterId, person.getName(),
+                    person.getSummary(), person.getTraits(), person.getWant(), person.getFear());
+            redirect.addFlashAttribute("notice", "인물을 고쳤어요.");
+            return "redirect:" + back + "#person-" + characterId;
+        });
+    }
+
+    @PostMapping("/anthologies/{code}/novels/{novelId}/cast/characters/{characterId}/remove")
+    public String removeCharacter(@PathVariable String code, @PathVariable Long novelId,
+                                  @PathVariable Long characterId, HttpServletRequest request,
+                                  RedirectAttributes redirect) {
+        String back = "/anthologies/" + code + "/novels/" + novelId + "/cast";
+        return attempt(redirect, back, null, null, () -> {
+            novelService.removeCharacter(code, cookies.read(request, code), novelId, characterId);
+            redirect.addFlashAttribute("notice", "인물을 지웠어요. 그 인물에 이은 관계도 함께 지웠어요.");
+            return "redirect:" + back + "#board";
+        });
+    }
+
+    /** 관계도 판에서 인물을 끌어 옮겼다. 화면은 그대로 두고 자리만 저장한다. */
+    @PostMapping(path = "/anthologies/{code}/novels/{novelId}/cast/characters/{characterId}/position")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> moveCharacter(@PathVariable String code, @PathVariable Long novelId,
+                                                             @PathVariable Long characterId, @RequestParam double x,
+                                                             @RequestParam double y, HttpServletRequest request) {
+        try {
+            novelService.moveCharacter(code, cookies.read(request, code), novelId, characterId, x, y);
+            return ResponseEntity.ok(Map.of("moved", true));
+        } catch (DomainException e) {
+            return ResponseEntity.status(e.type().status()).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/anthologies/{code}/novels/{novelId}/cast/relations")
+    public String relate(@PathVariable String code, @PathVariable Long novelId,
+                         @RequestParam(required = false) Long from, @RequestParam(required = false) Long to,
+                         @RequestParam(required = false) String label, HttpServletRequest request,
+                         RedirectAttributes redirect) {
+        String back = "/anthologies/" + code + "/novels/" + novelId + "/cast";
+        return attempt(redirect, back + "#relate", null, null, () -> {
+            if (from == null || to == null) {
+                throw DomainException.rule("이을 두 인물을 골라 주세요.");
+            }
+            novelService.relate(code, cookies.read(request, code), novelId, from, to, label);
+            return "redirect:" + back + "#board";
+        });
+    }
+
+    @PostMapping("/anthologies/{code}/novels/{novelId}/cast/relations/{relationId}/remove")
+    public String unrelate(@PathVariable String code, @PathVariable Long novelId, @PathVariable Long relationId,
+                           HttpServletRequest request, RedirectAttributes redirect) {
+        String back = "/anthologies/" + code + "/novels/" + novelId + "/cast";
+        return attempt(redirect, back + "#relations", null, null, () -> {
+            novelService.unrelate(code, cookies.read(request, code), novelId, relationId);
+            return "redirect:" + back + "#board";
         });
     }
 

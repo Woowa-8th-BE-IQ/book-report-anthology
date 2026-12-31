@@ -123,6 +123,8 @@ public class JdbcNovelRepository implements NovelRepository {
         if (ids.isEmpty()) {
             return 0;
         }
+        jdbc.sql("DELETE FROM novel_relation WHERE novel_id IN (:ids)").param("ids", ids).update();
+        jdbc.sql("DELETE FROM novel_character WHERE novel_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM novel_passage WHERE novel_id IN (:ids)").param("ids", ids).update();
         jdbc.sql("DELETE FROM novel WHERE id IN (:ids)").param("ids", ids).update();
         return ids.size();

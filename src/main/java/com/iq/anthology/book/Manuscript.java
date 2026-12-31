@@ -83,6 +83,11 @@ public record Manuscript(String identifier, String title, String citation, Strin
         return edition != null ? edition.description() : readLine + " " + pieces.size() + "명이 쓴 독후감";
     }
 
+    /** 앞쪽 소개의 머리글. 독후감 문집은 "도서 소개", 소설은 "등장인물". */
+    public String introductionTitle() {
+        return edition != null && edition.introductionTitle() != null ? edition.introductionTitle() : "도서 소개";
+    }
+
     /** 지은이 쪽 아래의 알림. */
     public String colophonNote() {
         return edition != null ? edition.colophonNote()
@@ -91,7 +96,8 @@ public record Manuscript(String identifier, String title, String citation, Strin
     }
 
     /** 독후감 문집이 아닌 책의 문구. 둘이 번갈아 쓴 소설이 쓴다. */
-    public record Edition(List<String> authors, String countLine, String description, String colophonNote) {
+    public record Edition(List<String> authors, String countLine, String description, String colophonNote,
+                          String introductionTitle) {
 
         public Edition {
             authors = List.copyOf(authors);

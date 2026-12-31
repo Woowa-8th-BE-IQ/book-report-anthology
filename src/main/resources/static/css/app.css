@@ -1418,3 +1418,57 @@ figure.quote .underline { position: absolute; inset: auto 18px -7px 18px; width:
 .novel-door:hover b { color: var(--accent); }
 .novel-desk .hint, .novel-start .hint { font-size: 12.5px; color: var(--muted); }
 .novel-turns { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+
+/* ───────── 소설의 등장인물과 관계도 ───────── */
+.cast-board-wrap { padding: 22px clamp(16px, 4vw, 28px); }
+.cast-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cast-hint, .cast-note, .cast-blank { font-size: 13px; color: var(--muted); }
+.cast-note { margin: 10px 0 0; }
+.cast-blank { margin: 0; padding: 26px 0; text-align: center; }
+/* 판: 모눈 위에 인물 카드를 놓고 선으로 잇는다. 카드 자리는 판에 대한 비율이라 창이 좁아져도 그대로다 */
+.cast-board { position: relative; height: clamp(320px, 52vw, 460px); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; touch-action: none;
+  background-color: color-mix(in srgb, var(--paper) 70%, var(--card));
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 35%, transparent) 1px, transparent 1px); background-size: 22px 22px; }
+.cast-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cast-line { fill: none; stroke: var(--ink-soft); stroke-width: 1.6; }
+#cast-arrow path { fill: var(--ink-soft); }
+.cast-line-label { font-family: var(--sans); font-size: 12px; font-weight: 700; fill: var(--accent); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
+.cast-node { position: absolute; transform: translate(-50%, -50%); max-width: 150px; padding: 8px 14px; border: 1.5px solid var(--ink-soft); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; text-align: center; cursor: default; box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+.cast-board[data-editable="true"] .cast-node { cursor: grab; }
+.cast-node b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.cast-node small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-node.dragging { cursor: grabbing; z-index: 2; box-shadow: 0 8px 18px color-mix(in srgb, var(--ink) 22%, transparent); }
+.cast-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cast-board.connecting .cast-node { cursor: pointer; border-style: dashed; }
+.cast-node.picked { border-color: var(--accent); border-style: solid; background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.cast-relate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.cast-relate select, .cast-relate input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+.cast-relate input { flex: 1; min-width: 180px; }
+.cast-relations { list-style: none; margin: 14px 0 0; padding: 0; }
+.cast-relations li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.cast-relations form { margin-left: auto; }
+.cast-label { color: var(--accent); font-weight: 700; }
+.cast-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+.cast-person { padding: 20px 22px; }
+.cast-person h2 { margin: 0; font-family: var(--serif); font-size: 19px; }
+.cast-person header p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-soft); }
+.cast-traits { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; }
+.cast-traits li { padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); font-size: 12px; font-weight: 700; }
+.cast-motives { margin: 12px 0 0; display: grid; gap: 6px; }
+.cast-motives div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; font-size: 13.5px; }
+.cast-motives dt { color: var(--muted); }
+.cast-motives dd { margin: 0; overflow-wrap: anywhere; }
+.cast-edit { margin-top: 12px; }
+.cast-edit summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); }
+.cast-edit form { margin-top: 12px; }
+.cast-add { margin-top: 22px; }
+.cast-add h2 { margin: 0 0 14px; font-size: 20px; }
+.cast-page .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+/* 소설 화면의 인물 요약 */
+.novel-cast { margin: 0 0 20px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--paper) 70%, var(--card)); }
+.novel-cast summary { cursor: pointer; font-weight: 700; }
+.novel-cast ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.novel-cast li { font-size: 13.5px; line-height: 1.6; }
+.novel-cast li b { font-family: var(--serif); font-size: 15px; }
+.novel-cast li em { font-style: normal; color: var(--accent); font-weight: 600; }
+.novel-cast .cast-open { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
