@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('둘이 쓰는 소설')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<section class="page-hero narrow" style="padding-bottom:0">
+  <a class="kicker" th:href="@{/anthologies/{code}(code=${a.code()})}" th:text="'← ' + ${a.title()}">← 문집</a>
+</section>
+
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="section" style="padding-top:28px">
+  <div class="narrow">
+    <div class="section-head">
+      <h1 class="section-title">둘이 쓰는 소설</h1>
+      <span class="rule"></span>
+      <p class="lead">한 대목씩 번갈아 쓰면서 이야기를 이어 가요. 내가 쓰면 상대 차례, 상대가 쓰면 내 차례예요.</p>
+    </div>
+
+    <p class="novel-empty" th:if="${novels.isEmpty()}">아직 시작한 소설이 없어요. 아래에서 첫 대목을 써 보세요.</p>
+
+    <ul class="novel-list" th:unless="${novels.isEmpty()}">
+      <li th:each="novel : ${novels}">
+        <a class="paper novel-card" th:classappend="${novel.calls()} ? 'calls'"
+           th:href="@{/anthologies/{code}/novels/{id}(code=${a.code()}, id=${novel.id()})}">
+          <span class="novel-state" th:classappend="${novel.finished()} ? 'done' : (${novel.calls()} ? 'mine')"
+                th:text="${novel.state()}">내 차례</span>
+          <b th:text="${novel.title()}">제목</b>
+          <small th:text="|${novel.authors()} · ${novel.passageCount()}대목|">가람 × 나래 · 3대목</small>
+          <p th:text="${novel.opening()}">첫 대목</p>
+        </a>
+      </li>
+    </ul>
+
+    <form class="paper tape novel-start" id="start" method="post" th:action="@{/anthologies/{code}/novels(code=${a.code()})}"
+          th:object="${form}" data-once>
+      <h2>새 소설 시작하기</h2>
+      <div class="field">
+        <label for="novel-title">제목</label>
+        <input id="novel-title" type="text" th:field="*{title}" th:maxlength="${titleMax}" required
+               placeholder="예: 비 오는 날의 우산 가게" data-count="novel-title-count" th:attr="data-max=${titleMax}">
+        <span class="counter" id="novel-title-count"></span>
+      </div>
+      <div class="field">
+        <label for="novel-partner">함께 쓸 사람</label>
+        <select id="novel-partner" th:field="*{partner}">
+          <option value="">처음 이어 쓰는 사람과</option>
+          <option th:each="partner : ${partners}" th:value="${partner.id()}" th:text="${partner.byline()}">나래</option>
+        </select>
+        <span class="hint" th:if="${partners.isEmpty()}">아직 문집에 다른 사람이 없어요. 초대 링크를 보내면 들어와서 이어 쓸 수 있어요.</span>
+        <span class="hint" th:unless="${partners.isEmpty()}">둘만 쓰고, 다른 참여자는 읽기만 해요.</span>
+      </div>
+      <div class="field">
+        <label for="novel-body">첫 대목</label>
+        <textarea id="novel-body" th:field="*{body}" rows="7" th:maxlength="${bodyMax * 2}" required
+                  placeholder="이야기의 첫 장면을 써 주세요. 상대가 이어받아 다음 대목을 써요."
+                  data-count="novel-body-count" th:attr="data-max=${bodyMax}"></textarea>
+        <span class="counter" id="novel-body-count"></span>
+      </div>
+      <button class="btn btn-wide" type="submit">시작하고 차례 넘기기</button>
+    </form>
+  </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

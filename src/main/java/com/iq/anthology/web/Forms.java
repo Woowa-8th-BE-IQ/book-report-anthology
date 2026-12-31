@@ -93,4 +93,37 @@ public final class Forms {
             body = Forms.clip(body, Essay.BODY_MAX * 2);
         }
     }
+
+    /** 소설 시작: 제목, 함께 쓸 사람(비우면 처음 이어 쓰는 사람), 첫 대목. */
+    public static class StartNovel implements Returnable {
+        private String title;
+        private Long partner;
+        private String body;
+
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+        public Long getPartner() { return partner; }
+        public void setPartner(Long partner) { this.partner = partner; }
+        public String getBody() { return body; }
+        public void setBody(String body) { this.body = body; }
+
+        @Override
+        public void clip() {
+            title = Forms.clip(title, SHORT_FIELD_KEEP);
+            body = Forms.clip(body, com.iq.anthology.novel.Passage.BODY_MAX * 2);
+        }
+    }
+
+    /** 이어 쓰다 되돌아온 대목. 조금 넘겨 쓴 글은 그대로 돌아와 줄일 수 있다. */
+    public static class Draft implements Returnable {
+        private String body;
+
+        public Draft(String body) { this.body = body; }
+        public String getBody() { return body; }
+
+        @Override
+        public void clip() {
+            body = Forms.clip(body, com.iq.anthology.novel.Passage.BODY_MAX * 2);
+        }
+    }
 }

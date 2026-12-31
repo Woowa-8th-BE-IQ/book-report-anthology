@@ -123,6 +123,14 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | POST | `/anthologies/{code}/room/read` | 여기까지 읽었다 `upTo=말 id` (뒤로 가지 않음) |
 | GET | `/anthologies/{code}/avatar` | 캐릭터 고르기 (꼬깃단 아홉 친구 중 하나) |
 | POST | `/anthologies/{code}/avatar` | 캐릭터 저장. `X-Room` 헤더면 JSON |
+| GET | `/anthologies/{code}/novels` | 둘이 쓰는 소설 목록과 시작 칸 |
+| POST | `/anthologies/{code}/novels` | 제목·짝(선택)·첫 대목으로 시작 |
+| GET | `/anthologies/{code}/novels/{id}` | 읽기. 내 차례면 이어 쓰는 칸 |
+| POST | `/anthologies/{code}/novels/{id}/passages` | 한 대목 잇기 |
+| POST | `/anthologies/{code}/novels/{id}/passages/{pid}` | 방금 쓴 대목 고치기 |
+| POST | `/anthologies/{code}/novels/{id}/end` · `/keep` | 끝내자고 하기(둘 다 하면 완결) · 더 쓰기 |
+| GET | `/anthologies/{code}/novels/{id}/state` | 화면이 가끔 묻는 지금 모습(JSON) |
+| GET | `/anthologies/{code}/novels/{id}/novel.epub` · `.pdf` | 완결한 소설을 책으로 |
 | GET | `/avatars/v4/{slug}.svg` | 꼬깃단 그림 (오래 캐시, 그림을 고치면 판을 올림). 예전 `v3` 주소도 열린다 |
 | GET | `/characters` | 꼬깃단 소개 + 바탕화면 펫 설치 안내 |
 | GET | `/pet` | 데스크톱 펫 화면 (출입증의 모든 문집) |
@@ -219,6 +227,20 @@ OpenPDF로 A5(148×210mm) PDF를 만든다. 부크크, 교보문고 바로출판
 - **함께 나눈 이야기**: 책(EPUB·PDF)에 책갈피를 하나라도 받은 말을 날짜별로 싣는다. 독후감 다음, 부록 앞. 말한 사람이 "내 말은 빼기"를 하면 그 사람 말은 빠진다. 공개 소개 페이지에는 싣지 않는다.
 - **이전 대화 더 보기**: 처음엔 최근 160개(펫 60개)만, 위에서 80개씩 더 불러온다. 말은 지우지 않는다.
 - **안 읽은 수**: `contributor.last_read_message_id`. 처음 방에 오면 그때까지를 읽은 것으로 친다. 펫·방이 보고 있을 때 `/room/read`로 올린다.
+
+### 둘이 쓰는 소설
+
+문집 안에서 두 사람이 한 대목씩 번갈아 쓰는 소설(`novel`, `novel_passage`). 문집 하나에 여러 편을 쓸 수 있다.
+
+- 쓰는 사람은 둘뿐이다. 시작한 사람과 짝. 짝은 시작할 때 고르거나, 비워 두면 처음 이어 쓰는 사람이 된다. 다른 참여자는 읽기만 한다.
+- 엄격히 번갈아 쓴다. 내가 쓴 다음에는 상대가 쓸 때까지 쓸 수 없다. 대목은 1~2000자.
+- 방금 쓴 대목은 상대가 잇기 전까지 고칠 수 있다.
+- 끝은 둘 다 동의해야 난다. 한 사람이 끝내자고 하면 상대가 받아들이거나, 더 써서(또는 '더 쓸래요'로) 물린다. 둘이 한 번씩은 써야 끝낼 수 있다.
+- 완결(`FINISHED`)은 되돌리지 않는다. 완결한 소설은 문집 참여자가 EPUB·PDF로 받는다. 대목을 이어 붙인 한 편으로 싣고 지은이 쪽에 두 사람을 적는다(`Manuscript.Edition`).
+- 동시성: 잇기·고치기·끝내기는 소설 행을 `FOR UPDATE`로 잠그고, 대목 순서는 `(novel_id, passage_order)` 유일 제약으로 지킨다.
+- 알림: 시작·잇기·끝내자는 말·완결을 `NovelEvents`로 내고 `RoomNews`가 방·펫에 "news"로 보낸다(다음에 쓸 사람에게). 화면은 15초마다 `/state`를 물어 달라졌으면 다시 그린다(쓰는 중이면 알림만).
+- 쓰던 사람이 문집에서 나가거나 내보내지면 그 사람이 쓰던 소설은 통째로 지운다(함께 쓴 글이라 반쪽만 남기지 않는다).
+- 문집의 마감 여부와는 상관없이 쓸 수 있다.
 
 ### 꼬깃 서고
 

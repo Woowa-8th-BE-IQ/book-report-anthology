@@ -12,6 +12,7 @@
     <span><b>꼬깃 서고로 가기</b><small>높은 책장 사이를 거닐고, 앉아서 쉬어 가요</small></span>
     <span class="library-cta-arrow" aria-hidden="true">→</span>
   </a>
+  <a class="room-dress" th:href="@{/anthologies/{code}/novels(code=${room.anthology().code()})}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.500l1-4L16.500 5l3 3L9 18.500z"/><path d="M14.500 7l3 3"/></svg> 둘이 쓰는 소설</a>
   <a class="room-dress" th:href="@{/anthologies/{code}/room/bookmarks(code=${room.anthology().code()})}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5h10v15l-5-3.6-5 3.6z"/></svg> 책갈피 모음</a>
   <a class="room-dress" th:href="@{/anthologies/{code}/avatar(code=${room.anthology().code()}, back='room')}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5l5 5-7.8 7.8-5-5z"/><path d="M6.7 12.3c-2.2.3-3 2-3 3.7 0 1.6-.7 2.6-1.2 3 2.6.6 6.2.2 7.7-1.7.9-1.1.8-2.4.2-3.3"/></svg> 내 캐릭터 바꾸기</a>
   <button type="button" class="room-dress room-gait" data-gait-toggle hidden aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18.5c-1.6 0-2.6-1.4-2.2-3l1.4-5.6c.4-1.6 2.2-2.2 3.2-1L12 11"/><path d="M15.5 15.5c1.6 0 2.6-1.4 2.2-3l-1-4c-.4-1.6-2.2-2.2-3.2-1"/></svg> 걸음 효과 <b class="gait-label">꺼짐</b></button>

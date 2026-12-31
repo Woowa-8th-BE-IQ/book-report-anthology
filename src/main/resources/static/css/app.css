@@ -1373,3 +1373,47 @@ figure.quote .underline { position: absolute; inset: auto 18px -7px 18px; width:
 .talk-attach img { display: block; max-width: 160px; max-height: 120px; border: 1px solid var(--line); border-radius: 10px; }
 .talk-attach-remove { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink-soft); font-size: 15px; line-height: 1; cursor: pointer; }
 .talk-attach-remove:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ───────── 둘이 쓰는 소설 ───────── */
+.novel-empty { color: var(--muted); text-align: center; margin: 0 0 28px; }
+.novel-list { list-style: none; margin: 0 0 34px; padding: 0; display: grid; gap: 14px; }
+.novel-card { position: relative; display: block; padding: 20px 24px; color: inherit; text-decoration: none; transition: transform .15s; }
+.novel-card:hover { transform: translateY(-2px); }
+.novel-card.calls { box-shadow: 0 0 0 2px var(--accent) inset; }
+.novel-card b { display: block; font-family: var(--serif); font-size: 19px; letter-spacing: -.02em; padding-right: 110px; }
+.novel-card small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.novel-card p { margin: 10px 0 0; font-family: var(--serif); font-size: 15px; line-height: 1.8; color: var(--ink-soft); }
+.novel-state { position: absolute; top: 18px; right: 20px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.novel-state.mine { background: var(--accent); color: #fff; }
+.novel-state.done { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.novel-start h2, .novel-desk h2 { margin: 0 0 14px; font-size: 20px; letter-spacing: -.02em; }
+.novel-start select { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+
+/* 읽는 면: 대목마다 누가 썼는지 가장자리에 작게. 시작한 사람과 짝의 빛깔을 달리한다 */
+.novel .novel-part { position: relative; margin: 0 0 1.4em; padding-left: 18px; border-left: 3px solid transparent; }
+.novel .novel-part.side-a { border-left-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.novel .novel-part.side-b { border-left-color: color-mix(in srgb, var(--mention, #2F6FD6) 50%, transparent); }
+.novel .novel-who { display: block; margin-bottom: 2px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.novel .novel-part.mine .novel-who::after { content: " · 나"; font-weight: 500; }
+.novel .novel-part:target { animation: novel-arrive 1.6s ease-out; }
+@keyframes novel-arrive { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .novel .novel-part:target { animation: none; } .novel-card { transition: none; } }
+.novel-fin { margin: 34px 0 0; text-align: center; font-family: var(--serif); letter-spacing: .5em; color: var(--muted); }
+
+/* 쓰는 책상 */
+.novel-desk { margin-top: 22px; padding: 24px clamp(20px, 5vw, 40px); }
+.novel-desk p { margin: 0 0 12px; color: var(--ink-soft); }
+.novel-desk textarea { font-family: var(--serif); font-size: 16px; line-height: 1.9; }
+.novel-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.novel-ask { margin: 0 0 20px; padding: 16px 18px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.novel-ask b { display: block; margin-bottom: 4px; }
+.novel-revise { margin-top: 6px; }
+.novel-revise summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.novel-revise form { margin-top: 12px; }
+.novel-end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.novel-changed { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--good) 14%, var(--card)); font-weight: 600; }
+.novel-door b { display: block; }
+.novel-door { display: block; padding: 18px 20px; color: inherit; text-decoration: none; }
+.novel-door small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.novel-door:hover b { color: var(--accent); }
+.novel-desk .hint, .novel-start .hint { font-size: 12.5px; color: var(--muted); }

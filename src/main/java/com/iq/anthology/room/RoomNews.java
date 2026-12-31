@@ -6,6 +6,7 @@ import com.iq.anthology.anthology.Contributor;
 import com.iq.anthology.essay.EssayEvents;
 import com.iq.anthology.essay.EssayService;
 import com.iq.anthology.essay.Shelf;
+import com.iq.anthology.novel.NovelEvents;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -104,6 +105,67 @@ public class RoomNews {
         });
     }
 
+    // ───────── 둘이 쓰는 소설 ─────────
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void on(NovelEvents.Started event) {
+        safely(() -> {
+            Anthology anthology = anthologyService.get(event.code());
+            contributor(anthology, event.writerId()).ifPresent(writer -> {
+                Map<String, Object> news = news("novel", writer.id(),
+                        writer.nickname() + "님이 소설을 시작했어요", "「" + event.title() + "」 다음 대목을 이어 주세요.",
+                        novelPage(event.code(), event.novelId()));
+                if (event.partnerId() != null) {
+                    hub.sendTo(anthology.id(), event.partnerId(), "news", news);
+                } else {
+                    others(anthology, writer.id()).forEach(id -> hub.sendTo(anthology.id(), id, "news", news));
+                }
+            });
+        });
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void on(NovelEvents.Continued event) {
+        if (event.nextId() == null) {
+            return;
+        }
+        safely(() -> {
+            Anthology anthology = anthologyService.get(event.code());
+            contributor(anthology, event.writerId()).ifPresent(writer ->
+                    hub.sendTo(anthology.id(), event.nextId(), "news", news("novel", writer.id(),
+                            writer.nickname() + "님이 소설을 이었어요", "「" + event.title() + "」 이제 내 차례예요.",
+                            novelPage(event.code(), event.novelId()))));
+        });
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void on(NovelEvents.EndProposed event) {
+        safely(() -> {
+            Anthology anthology = anthologyService.get(event.code());
+            contributor(anthology, event.writerId()).ifPresent(writer ->
+                    hub.sendTo(anthology.id(), event.otherId(), "news", news("novel", writer.id(),
+                            writer.nickname() + "님이 여기서 끝내자고 해요", "「" + event.title() + "」 끝낼지, 더 쓸지 답해 주세요.",
+                            novelPage(event.code(), event.novelId()))));
+        });
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void on(NovelEvents.Finished event) {
+        safely(() -> {
+            Anthology anthology = anthologyService.get(event.code());
+            hub.broadcast(anthology.id(), "news", news("novel", event.writerId(), "소설이 완결됐어요",
+                    "「" + event.title() + "」 책으로 내려받을 수 있어요.", novelPage(event.code(), event.novelId())));
+        });
+    }
+
+    private java.util.List<Long> others(Anthology anthology, Long exceptId) {
+        return hub.online(anthology.id()).stream().filter(id -> !id.equals(exceptId)).toList();
+    }
+
+    private static String novelPage(String code, Long novelId) {
+        return "/anthologies/" + code + "/novels/" + novelId;
+    }
+
     /** 방에 들어오면(펫이 켜지면) 마감이 가까운지 본다. */
     void greet(Anthology anthology, Contributor me) {
         codes.put(anthology.id(), anthology.code());
@@ -176,7 +238,7 @@ public class RoomNews {
         return points.length <= SNIPPET_MAX ? flat : new String(points, 0, SNIPPET_MAX) + "…";
     }
 
-    /** kind: submitted·reply·closed·due. actorId가 있으면 그 사람 얼굴을 띄운다. link는 누르면 열 화면. */
+    /** kind: submitted·reply·closed·due·novel. actorId가 있으면 그 사람 얼굴을 띄운다. link는 누르면 열 화면. */
     static Map<String, Object> news(String kind, Long actorId, String title, String text, String link) {
         Map<String, Object> news = new LinkedHashMap<>();
         news.put("kind", kind);

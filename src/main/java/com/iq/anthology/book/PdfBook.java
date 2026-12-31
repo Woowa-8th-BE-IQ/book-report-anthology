@@ -182,7 +182,7 @@ public final class PdfBook {
         Paragraph source = paragraph(manuscript.readLine(), fonts.soft, Element.ALIGN_CENTER);
         source.setSpacingBefore(18);
         document.add(source);
-        Paragraph count = paragraph(manuscript.pieces().size() + "명이 쓴 독후감", fonts.small, Element.ALIGN_CENTER);
+        Paragraph count = paragraph(manuscript.countLine(), fonts.small, Element.ALIGN_CENTER);
         count.setSpacingBefore(90);
         document.add(count);
     }
@@ -280,9 +280,7 @@ public final class PdfBook {
         Paragraph closed = paragraph(manuscript.closedOn().format(KOREAN_DATE) + " 엮음", fonts.soft, Element.ALIGN_LEFT);
         closed.setSpacingBefore(24);
         document.add(closed);
-        Paragraph note = paragraph("이 책은 " + manuscript.readLine() + " 쓴 독후감을 모은 것입니다. "
-                + "본문의 인용은 원서에서 가져왔으며, 원서의 저작권은 저작권자에게 있습니다. "
-                + "각 독후감의 저작권은 쓴 사람에게 있습니다.", fonts.small, Element.ALIGN_LEFT);
+        Paragraph note = paragraph(manuscript.colophonNote(), fonts.small, Element.ALIGN_LEFT);
         note.setSpacingBefore(14);
         note.setLeading(0, 1.6f);
         document.add(note);

@@ -78,4 +78,34 @@ class ManuscriptFactoryTest {
                 .isEqualTo(ManuscriptFactory.compose(shelf()).identifier())
                 .startsWith("urn:uuid:");
     }
+
+    @Test
+    void 완결한_소설은_대목을_이어_붙인_한_편으로_엮고_두_사람을_지은이로_적는다() {
+        com.iq.anthology.anthology.Anthology anthology = com.iq.anthology.Fixtures.anthologyWithThree();
+        com.iq.anthology.novel.Novel novel = com.iq.anthology.novel.Novel.begin(1L, "우산 가게", anthology.editor(),
+                com.iq.anthology.Fixtures.potato(anthology), "비가 오는 날이었다.", com.iq.anthology.Fixtures.NOW);
+        novel.assignId(7L);
+        novel.continueWith(com.iq.anthology.Fixtures.potato(anthology), "문이 열렸다.", com.iq.anthology.Fixtures.NOW);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> ManuscriptFactory.novel(novel, "abcd2345", java.util.List.of("레오(한동희)", "감자")))
+                .hasMessageContaining("완결한 소설만");
+        novel.proposeEnd(anthology.editor(), com.iq.anthology.Fixtures.NOW);
+        novel.proposeEnd(com.iq.anthology.Fixtures.potato(anthology), com.iq.anthology.Fixtures.NOW);
+
+        Manuscript manuscript = ManuscriptFactory.novel(novel, "abcd2345", java.util.List.of("레오(한동희)", "감자"));
+
+        org.assertj.core.api.Assertions.assertThat(manuscript.title()).isEqualTo("우산 가게");
+        org.assertj.core.api.Assertions.assertThat(manuscript.pieces()).singleElement().satisfies(piece -> {
+            org.assertj.core.api.Assertions.assertThat(piece.byline()).isEqualTo("레오(한동희) · 감자");
+            org.assertj.core.api.Assertions.assertThat(piece.body()).isEqualTo("비가 오는 날이었다.\n\n문이 열렸다.");
+        });
+        org.assertj.core.api.Assertions.assertThat(manuscript.bylines()).containsExactly("레오(한동희)", "감자");
+        org.assertj.core.api.Assertions.assertThat(manuscript.countLine()).isEqualTo("2대목을 주고받았습니다");
+        org.assertj.core.api.Assertions.assertThat(manuscript.colophonNote()).contains("번갈아 쓴 소설").doesNotContain("독후감");
+        // 같은 소설은 다시 받아도 같은 식별자, 책으로도 찍힌다
+        org.assertj.core.api.Assertions.assertThat(manuscript.identifier())
+                .isEqualTo(ManuscriptFactory.novel(novel, "abcd2345", java.util.List.of("레오(한동희)", "감자")).identifier());
+        org.assertj.core.api.Assertions.assertThat(EpubWriter.write(manuscript)).isNotEmpty();
+        org.assertj.core.api.Assertions.assertThat(PdfBook.write(manuscript)).isNotEmpty();
+    }
 }
