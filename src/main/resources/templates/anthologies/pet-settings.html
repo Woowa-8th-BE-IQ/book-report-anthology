@@ -74,6 +74,7 @@
                 <a class="btn" th:href="${place.homeUrl()}" target="_blank" rel="noopener">문집 화면</a>
                 <a class="btn" th:href="${place.libraryUrl()}" target="_blank" rel="noopener">꼬깃 서고</a>
                 <a class="btn" th:href="${place.bookmarksUrl()}" target="_blank" rel="noopener">책갈피 모음</a>
+                <a class="btn" th:href="${place.novelsUrl()}" target="_blank" rel="noopener">둘이 쓰는 소설</a>
               </div>
             </div>
             <div class="row">
@@ -102,7 +103,7 @@
               <button type="button" class="btn" data-act="unpin">빼기</button>
             </div>
             <div class="row" th:if="${place.canLeave()}">
-              <div><b>문집 나가기</b><small>내 글·답글·모임방에 쓴 말이 모두 지워지고 되돌릴 수 없어요.</small></div>
+              <div><b>문집 나가기</b><small>내 글·답글·모임방에 쓴 말, 함께 쓰던 소설이 모두 지워지고 되돌릴 수 없어요.</small></div>
               <button type="button" class="btn danger" data-act="leave">나가기</button>
             </div>
             <div class="row" th:unless="${place.canLeave()}">

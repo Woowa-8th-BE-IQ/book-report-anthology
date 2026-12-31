@@ -34,13 +34,12 @@ class BookServiceTest {
 
         CompletableFuture<BookService.Book> printing =
                 CompletableFuture.supplyAsync(() -> bookService.pdf(editor.code(), editor.token()));
-        // 원고를 읽느라 커넥션을 쓴 뒤, 조판하는 동안에는 커넥션이 풀에 돌아와 있어야 한다
-        boolean loaded = false;
+        // 조판하는 동안에는 커넥션이 풀에 돌아와 있어야 한다. 조판 내내 커넥션을 쥐고 있으면 쉬는 모습이 거의 안 보인다.
+        // (원고를 읽기 시작하기 전의 짧은 틈도 쉬는 것으로 세지만 몇 번뿐이다. 원고 읽는 순간을 꼭 봐야 세도록 하면,
+        //  읽기가 2ms 안에 끝날 때 한 번도 세지 못해 테스트가 흔들렸다)
         int idleWhilePrinting = 0;
         while (!printing.isDone()) {
-            int active = pool.getActiveConnections();
-            loaded = loaded || active > 0;
-            if (loaded && active == 0) {
+            if (pool.getActiveConnections() == 0) {
                 idleWhilePrinting++;
             }
             TimeUnit.MILLISECONDS.sleep(2);

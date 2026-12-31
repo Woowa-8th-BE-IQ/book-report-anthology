@@ -153,7 +153,7 @@
         break;
       }
       case 'leave': {
-        const sure = window.confirm(`'${title}' 문집에서 나갈까요?\n\n내가 쓴 독후감·답글·모임방에 쓴 말이 모두 지워지고 되돌릴 수 없어요.`);
+        const sure = window.confirm(`'${title}' 문집에서 나갈까요?\n\n내가 쓴 독후감·답글·모임방에 쓴 말, 함께 쓰던 소설이 모두 지워지고 되돌릴 수 없어요.`);
         if (!sure) break;
         button.disabled = true;
         try {
@@ -169,7 +169,7 @@
       case 'remove': {
         const row = button.closest('li');
         const name = row.dataset.name;
-        if (!window.confirm(`${name}님을 내보낼까요?\n\n그 사람의 독후감·답글·모임방에 쓴 말이 모두 지워지고 되돌릴 수 없어요.`)) break;
+        if (!window.confirm(`${name}님을 내보낼까요?\n\n그 사람의 독후감·답글·모임방에 쓴 말, 함께 쓰던 소설이 모두 지워지고 되돌릴 수 없어요.`)) break;
         button.disabled = true;
         try {
           await post(`/pet/settings/${place.dataset.code}/members/${row.dataset.member}/remove`);

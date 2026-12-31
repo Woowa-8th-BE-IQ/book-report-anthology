@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${novel.title()})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<section class="page-hero narrow" style="padding-bottom:0">
+  <a class="kicker" th:href="@{/anthologies/{code}/novels(code=${a.code()})}">← 둘이 쓰는 소설</a>
+  <span class="kicker" style="float:right" th:text="${novel.state()}">내 차례</span>
+</section>
+
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="section" style="padding-top:28px">
+  <div class="narrow" id="novel"
+       th:attr="data-state=@{/anthologies/{code}/novels/{id}/state(code=${a.code()}, id=${novel.id()})},
+                data-mark=${novel.mark()},
+                data-draft-key='ab-novel-' + ${a.code()} + '-' + ${novel.id()},
+                data-watch=${!novel.finished()}, data-just-wrote=${justWrote != null}">
+    <article class="paper tape reading novel">
+      <p class="byline">
+        <span th:text="${novel.authors()}">가람 × 나래</span>
+        <span class="meta" th:text="|· ${novel.passageCount()}대목 · ${novel.letters()}자|">· 3대목 · 420자</span>
+      </p>
+      <h1 th:text="${novel.title()}">제목</h1>
+
+      <section class="novel-part" th:each="part, stat : ${novel.parts()}"
+               th:classappend="|side-${part.side()}${part.mine() ? ' mine' : ''}|"
+               th:id="${stat.last} ? 'latest'">
+        <span class="novel-who" th:text="${part.writer()}">가람</span>
+        <div class="body" th:text="${part.body()}">본문</div>
+      </section>
+
+      <p class="novel-fin" th:if="${novel.finished()}">끝</p>
+    </article>
+
+    <!-- ───────── 완결: 책으로 받기 ───────── -->
+    <section class="paper novel-desk" id="end" th:if="${novel.finished()}">
+      <h2>완결했어요</h2>
+      <p th:text="|${novel.finishedOn()}에 둘이 함께 마침표를 찍었어요. 한 권의 책으로 받아 보세요.|">완결</p>
+      <div class="novel-acts">
+        <a class="btn" th:href="@{/anthologies/{code}/novels/{id}/novel.epub(code=${a.code()}, id=${novel.id()})}">EPUB 받기</a>
+        <a class="btn ghost" th:href="@{/anthologies/{code}/novels/{id}/novel.pdf(code=${a.code()}, id=${novel.id()})}">인쇄용 PDF · A5</a>
+      </div>
+      <p class="pdf-missing" th:if="${pdfUnprintable != null and !pdfUnprintable.isEmpty()}">
+        PDF에 그대로 찍히지 않는 글자가 있어요:
+        <th:block th:each="letter, stat : ${pdfUnprintable}" th:if="${stat.index < 20}"><span th:text="${letter}">😀</span> </th:block><br>
+        인쇄용 글꼴에 없는 글자라 PDF에서는 빠져요. EPUB에는 그대로 들어가요.
+      </p>
+    </section>
+
+    <!-- ───────── 쓰는 중 ───────── -->
+    <section class="paper novel-desk" id="write" th:unless="${novel.finished()}">
+
+      <!-- 상대가 끝내자고 했다 -->
+      <div class="novel-ask" id="end" th:if="${novel.endProposedByOther()}">
+        <b th:text="|${novel.endProposer()}님이 여기서 끝내자고 해요|">끝내자고 해요</b>
+        <p>좋다고 하면 완결되고 책으로 받을 수 있어요. 더 쓰고 싶으면 그냥 이어 써도 돼요.</p>
+        <div class="novel-acts">
+          <form method="post" th:action="@{/anthologies/{code}/novels/{id}/end(code=${a.code()}, id=${novel.id()})}" data-once>
+            <button class="btn small" type="submit">좋아요, 여기서 끝</button>
+          </form>
+          <form method="post" th:action="@{/anthologies/{code}/novels/{id}/keep(code=${a.code()}, id=${novel.id()})}" data-once>
+            <button class="btn small ghost" type="submit">더 쓸래요</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 내가 끝내자고 했다 -->
+      <div class="novel-ask" id="end" th:if="${novel.endProposedByMe()}">
+        <b>여기서 끝내자고 전했어요</b>
+        <p th:text="|${novel.waitingFor() ?: '상대'}님이 좋다고 하면 완결돼요. 상대가 더 쓰면 이야기는 이어져요.|">기다리는 중</p>
+        <form method="post" th:action="@{/anthologies/{code}/novels/{id}/keep(code=${a.code()}, id=${novel.id()})}" data-once>
+          <button class="btn small ghost" type="submit">아니에요, 더 쓸래요</button>
+        </form>
+      </div>
+
+      <!-- 내 차례: 이어 쓰기 -->
+      <form class="novel-write" th:if="${novel.myTurn()}" method="post" data-once
+            th:action="@{/anthologies/{code}/novels/{id}/passages(code=${a.code()}, id=${novel.id()})}">
+        <h2 th:text="${novel.writer()} ? '내 차례예요' : '이어 써 볼까요?'">내 차례예요</h2>
+        <p class="hint" th:if="${!novel.writer() and novel.partnerOpen()}">아직 짝이 정해지지 않았어요. 이어 쓰면 이 소설의 짝이 돼요.</p>
+        <div class="field">
+          <label class="visually-hidden" for="passage">다음 대목</label>
+          <textarea id="passage" name="body" rows="8" th:maxlength="${bodyMax * 2}" required data-novel-draft
+                    placeholder="앞 대목을 받아 이야기를 이어 주세요."
+                    data-count="passage-count" th:attr="data-max=${bodyMax}" th:text="${draft != null} ? ${draft.getBody()}"></textarea>
+          <span class="counter" id="passage-count"></span>
+        </div>
+        <button class="btn btn-wide" type="submit">이어 쓰고 차례 넘기기</button>
+      </form>
+
+      <!-- 상대 차례: 기다리기, 방금 쓴 대목 고치기 -->
+      <div class="novel-wait" th:if="${!novel.myTurn() and novel.writer()}">
+        <h2 th:text="${novel.waitingFor() != null} ? |${novel.waitingFor()}님이 쓸 차례예요| : '짝을 기다리는 중이에요'">상대 차례</h2>
+        <p th:if="${novel.waitingFor() != null}">상대가 이으면 펫과 모임방에 알려 드려요. 이 화면도 저절로 바뀌어요.</p>
+        <p th:if="${novel.waitingFor() == null}">문집의 다른 사람이 이어 쓰면 그 사람이 짝이 돼요. 초대 링크를 보내 보세요.</p>
+        <details class="novel-revise" th:if="${novel.canRevise()}">
+          <summary>방금 쓴 대목 고치기</summary>
+          <form method="post" data-once
+                th:action="@{/anthologies/{code}/novels/{id}/passages/{pid}(code=${a.code()}, id=${novel.id()}, pid=${novel.last().id()})}">
+            <div class="field">
+              <label class="visually-hidden" for="revise">방금 쓴 대목</label>
+              <textarea id="revise" name="body" rows="7" th:maxlength="${bodyMax * 2}" required
+                        data-count="revise-count" th:attr="data-max=${bodyMax}" th:text="${novel.last().body()}"></textarea>
+              <span class="counter" id="revise-count"></span>
+            </div>
+            <button class="btn small" type="submit">고친 대로 저장</button>
+            <span class="hint">상대가 이어 쓴 뒤에는 고칠 수 없어요.</span>
+          </form>
+        </details>
+      </div>
+
+      <!-- 읽기만 하는 사람 -->
+      <div class="novel-wait" th:if="${!novel.myTurn() and !novel.writer()}">
+        <h2>두 사람이 쓰는 소설이에요</h2>
+        <p th:text="|${novel.authors()} 둘이 번갈아 쓰고 있어요. 이어지는 이야기를 읽을 수 있어요.|">읽기</p>
+      </div>
+
+      <!-- 여기서 끝내자고 말하기 -->
+      <form class="novel-end" th:if="${novel.canProposeEnd()}" method="post" data-once
+            th:action="@{/anthologies/{code}/novels/{id}/end(code=${a.code()}, id=${novel.id()})}">
+        <button class="btn small ghost" type="submit">여기서 끝내자고 하기</button>
+        <span class="hint">둘 다 좋다고 해야 완결돼요.</span>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script th:src="@{/js/novel.js}" defer></script>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

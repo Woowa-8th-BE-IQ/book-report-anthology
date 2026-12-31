@@ -1,0 +1,48 @@
+// 둘이 쓰는 소설 화면.
+// - 쓰던 대목은 이 브라우저에 잠깐 적어 둔다(실수로 닫아도 남는다). 올리면 지운다.
+// - 상대가 이었는지 가끔 물어보고, 달라졌으면 화면을 다시 그린다. 쓰는 중이면 방해하지 않고 알림만 띄운다.
+(() => {
+  const root = document.getElementById('novel');
+  if (!root) return;
+  const store = {
+    get: (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } },
+    set: (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch (e) { /* 이번만 */ } },
+  };
+
+  const key = root.dataset.draftKey;
+  const draft = root.querySelector('[data-novel-draft]');
+  if (root.dataset.justWrote === 'true') store.set(key, null); // 방금 올렸다
+  if (draft) {
+    const saved = store.get(key);
+    if (saved && !draft.value) {
+      draft.value = saved;
+      draft.dispatchEvent(new Event('input', { bubbles: true })); // 글자 수를 다시 센다
+    }
+    draft.addEventListener('input', () => store.set(key, draft.value));
+  }
+
+  if (root.dataset.watch !== 'true') return;
+  // 쓰는 중: 이어 쓰는 칸에 글이 있거나, 방금 쓴 대목을 고치려고 펼쳐 두었다
+  const typing = () => Boolean(draft && draft.value.trim()) || Boolean(root.querySelector('details[open]'));
+  let noted = false;
+  const check = async () => {
+    if (document.hidden) return;
+    try {
+      const response = await fetch(root.dataset.state, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const { mark } = await response.json();
+      if (!mark || mark === root.dataset.mark) return;
+      if (!typing()) { window.location.reload(); return; }
+      if (noted) return;
+      noted = true; // 쓰는 중이면 지우지 않고, 누르면 새로 보게 한다(쓰던 글은 남아 있다)
+      const note = document.createElement('p');
+      note.className = 'novel-changed';
+      note.setAttribute('role', 'status');
+      note.innerHTML = '이야기가 바뀌었어요. <button type="button" class="btn small ghost">새로 보기</button>';
+      note.querySelector('button').addEventListener('click', () => window.location.reload());
+      root.querySelector('.novel-desk').prepend(note);
+    } catch (e) { /* 다음에 다시 본다 */ }
+  };
+  setInterval(check, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();

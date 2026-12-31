@@ -19,9 +19,11 @@ public class EditorController extends FormSupport {
     private final EssayService essayService;
     private final RoomService roomService;
     private final ContributorCookies cookies;
+    private final com.iq.anthology.novel.NovelService novelService;
 
     public EditorController(AnthologyService anthologyService, EssayService essayService, RoomService roomService,
-                            ContributorCookies cookies) {
+                            ContributorCookies cookies, com.iq.anthology.novel.NovelService novelService) {
+        this.novelService = novelService;
         this.anthologyService = anthologyService;
         this.essayService = essayService;
         this.roomService = roomService;
@@ -85,6 +87,7 @@ public class EditorController extends FormSupport {
         return attempt(redirect, "/anthologies/" + code, null, null, () -> {
             String nickname = essayService.remove(code, cookies.read(request, code), contributorId);
             roomService.forget(anthologyService.get(code).id(), contributorId);
+            novelService.forget(contributorId);
             redirect.addFlashAttribute("notice", nickname + "님을 내보냈어요. 그 사람의 글과 답글도 지웠어요.");
             return "redirect:/anthologies/" + code + "#editor";
         });

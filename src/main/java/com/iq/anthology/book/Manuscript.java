@@ -17,10 +17,17 @@ import java.util.Objects;
  * @param prompts      엮은이의 글감 질문 (없을 수 있다)
  * @param appendix     부록 (없을 수 있다)
  * @param talks        모임방에서 책갈피를 받은 말, 날짜별 (없을 수 있다)
+ * @param edition      독후감 문집이 아닌 책(둘이 쓴 소설)의 표지·판권 문구. 독후감 문집이면 null
  */
 public record Manuscript(String identifier, String title, String citation, String readLine, String introduction,
                          LocalDate closedOn, List<Piece> pieces, List<String> prompts, String appendix,
-                         List<TalkDay> talks) {
+                         List<TalkDay> talks, Edition edition) {
+
+    public Manuscript(String identifier, String title, String citation, String readLine, String introduction,
+                      LocalDate closedOn, List<Piece> pieces, List<String> prompts, String appendix,
+                      List<TalkDay> talks) {
+        this(identifier, title, citation, readLine, introduction, closedOn, pieces, prompts, appendix, talks, null);
+    }
 
     public Manuscript(String identifier, String title, String citation, String readLine, String introduction,
                       LocalDate closedOn, List<Piece> pieces) {
@@ -61,8 +68,37 @@ public record Manuscript(String identifier, String title, String citation, Strin
         return hasIntroduction() || hasPrompts();
     }
 
+    /** 지은이 쪽에 한 줄씩 적을 이름. */
     public List<String> bylines() {
-        return pieces.stream().map(Piece::byline).toList();
+        return edition != null ? edition.authors() : pieces.stream().map(Piece::byline).toList();
+    }
+
+    /** 속표지 아래의 한 줄. 예: 3명이 쓴 독후감 */
+    public String countLine() {
+        return edition != null ? edition.countLine() : pieces.size() + "명이 쓴 독후감";
+    }
+
+    /** 전자책 정보의 설명 한 줄. */
+    public String description() {
+        return edition != null ? edition.description() : readLine + " " + pieces.size() + "명이 쓴 독후감";
+    }
+
+    /** 지은이 쪽 아래의 알림. */
+    public String colophonNote() {
+        return edition != null ? edition.colophonNote()
+                : "이 책은 " + readLine + " 쓴 독후감을 모은 것입니다. 본문의 인용은 원서에서 가져왔으며, "
+                + "원서의 저작권은 저작권자에게 있습니다. 각 독후감의 저작권은 쓴 사람에게 있습니다.";
+    }
+
+    /** 독후감 문집이 아닌 책의 문구. 둘이 번갈아 쓴 소설이 쓴다. */
+    public record Edition(List<String> authors, String countLine, String description, String colophonNote) {
+
+        public Edition {
+            authors = List.copyOf(authors);
+            Objects.requireNonNull(countLine);
+            Objects.requireNonNull(description);
+            Objects.requireNonNull(colophonNote);
+        }
     }
 
     public boolean hasIntroduction() {

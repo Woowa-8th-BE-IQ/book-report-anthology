@@ -807,4 +807,106 @@ class AnthologyFlowTest {
         mvc.perform(get("/me/{token}", editor.getValue()).param("to", "room"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/anthologies/" + code + "/room"));
     }
+
+    @Test
+    void 둘이_번갈아_소설을_쓰고_완결하면_책으로_받는다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "둘이서").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie leo = opened.getResponse().getCookie("ab_" + code);
+        Cookie potato = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "감자"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+        Cookie cloud = mvc.perform(post("/anthologies/{code}/contributors", code).param("nickname", "구름"))
+                .andReturn().getResponse().getCookie("ab_" + code);
+        String novels = "/anthologies/" + code + "/novels";
+
+        // 참여자가 아니면 문집 화면으로 돌려보내고, 참여자는 빈 목록과 시작 칸을 본다
+        mvc.perform(get(novels)).andExpect(status().is3xxRedirection());
+        String empty = mvc.perform(get(novels).cookie(leo)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(empty).contains("아직 시작한 소설이 없어요", "처음 이어 쓰는 사람과", "감자", "구름");
+        assertThat(mvc.perform(get("/anthologies/{code}", code).cookie(leo)).andReturn().getResponse()
+                .getContentAsString()).contains(novels);
+
+        // 제목이 없으면 쓰던 첫 대목을 들고 돌아온다
+        MvcResult rejected = mvc.perform(post(novels).cookie(leo).param("title", " ").param("body", "비가 오는 날이었다."))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(rejected.getFlashMap().get("error")).asString().contains("제목");
+
+        // 짝을 비워 두고 시작한다. 시작한 사람은 연달아 쓸 수 없다
+        String novel = mvc.perform(post(novels).cookie(leo).param("title", "우산 가게").param("body", "비가 오는 날이었다."))
+                .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+        assertThat(novel).startsWith(novels + "/");
+        MvcResult twice = mvc.perform(post(novel + "/passages").cookie(leo).param("body", "또 내가 쓴다."))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(twice.getFlashMap().get("error")).asString().contains("상대가 이어 쓸 차례");
+        assertThat(((Forms.Draft) twice.getFlashMap().get("draft")).getBody()).isEqualTo("또 내가 쓴다.");
+
+        // 처음 이어 쓴 감자가 짝이 된다. 구름은 읽기만 한다
+        String beforePotato = mvc.perform(get(novel).cookie(potato)).andReturn().getResponse().getContentAsString();
+        assertThat(beforePotato).contains("이어 쓰면 이 소설의 짝이 돼요", "name=\"body\"");
+        mvc.perform(post(novel + "/passages").cookie(potato).param("body", "가게 문이 열렸다."))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post(novel + "/passages").cookie(cloud).param("body", "끼어들기"))
+                .andExpect(status().isForbidden());
+        String cloudView = mvc.perform(get(novel).cookie(cloud)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(cloudView).contains("두 사람이 쓰는 소설이에요", "비가 오는 날이었다.", "가게 문이 열렸다.")
+                .doesNotContain("name=\"body\"");
+
+        // 감자는 방금 쓴 대목을 고칠 수 있고, 레오의 차례가 됐다
+        String potatoView = mvc.perform(get(novel).cookie(potato)).andReturn().getResponse().getContentAsString();
+        assertThat(potatoView).contains("레오님이 쓸 차례예요", "방금 쓴 대목 고치기");
+        java.util.regex.Matcher passage = java.util.regex.Pattern.compile("/passages/(\\d+)").matcher(potatoView);
+        assertThat(passage.find()).isTrue();
+        mvc.perform(post(novel + "/passages/" + passage.group(1)).cookie(potato).param("body", "가게 문이 조용히 열렸다."))
+                .andExpect(status().is3xxRedirection());
+        String leoView = mvc.perform(get(novel).cookie(leo)).andReturn().getResponse().getContentAsString();
+        assertThat(leoView).contains("내 차례예요", "가게 문이 조용히 열렸다.", "레오 × 감자");
+        String markBefore = mvc.perform(get(novel + "/state").cookie(leo)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // 완결 전에는 책으로 받을 수 없다
+        mvc.perform(get(novel + "/novel.epub").cookie(leo)).andExpect(status().isUnprocessableEntity());
+
+        // 레오가 끝내자고 하고, 감자가 좋다고 하면 완결된다
+        mvc.perform(post(novel + "/end").cookie(leo)).andExpect(status().is3xxRedirection());
+        assertThat(mvc.perform(get(novel + "/state").cookie(leo)).andReturn().getResponse().getContentAsString())
+                .isNotEqualTo(markBefore);
+        assertThat(mvc.perform(get(novel).cookie(potato)).andReturn().getResponse().getContentAsString())
+                .contains("레오님이 여기서 끝내자고 해요");
+        mvc.perform(post(novel + "/end").cookie(cloud)).andExpect(status().isForbidden());
+        mvc.perform(post(novel + "/end").cookie(potato)).andExpect(status().is3xxRedirection());
+        String finished = mvc.perform(get(novel).cookie(cloud)).andReturn().getResponse().getContentAsString();
+        assertThat(finished).contains("완결했어요", "novel.epub", "novel.pdf").doesNotContain("name=\"body\"");
+        MvcResult late = mvc.perform(post(novel + "/passages").cookie(leo).param("body", "후일담"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(late.getFlashMap().get("error")).asString().contains("완결한 소설");
+
+        // 참여자는 책으로 받는다(EPUB은 zip, PDF는 %PDF로 시작한다). 밖에서는 못 받는다
+        byte[] epub = mvc.perform(get(novel + "/novel.epub").cookie(cloud)).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".epub")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(epub, 0, 2, java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo("PK");
+        byte[] pdf = mvc.perform(get(novel + "/novel.pdf").cookie(leo)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+        mvc.perform(get(novel + "/novel.epub")).andExpect(status().isForbidden());
+
+        // 목록에는 완결로 보이고, 감자를 내보내면 함께 쓰던 소설도 지워진다
+        assertThat(mvc.perform(get(novels).cookie(leo)).andReturn().getResponse().getContentAsString())
+                .contains("우산 가게", "완결", "레오 × 감자 · 2대목");
+        String editorView = mvc.perform(get("/pet/settings").cookie(leo)).andReturn().getResponse().getContentAsString();
+        assertThat(editorView).contains("?to=novels");
+        java.util.regex.Matcher member = java.util.regex.Pattern
+                .compile("data-member=\"(\\d+)\" data-name=\"감자\"").matcher(editorView);
+        assertThat(member.find()).isTrue();
+        mvc.perform(post("/pet/settings/{code}/members/{id}/remove", code, member.group(1)).cookie(leo))
+                .andExpect(status().isOk());
+        mvc.perform(get(novel).cookie(leo)).andExpect(status().isNotFound());
+        mvc.perform(get("/me/{token}", leo.getValue()).param("to", "novels"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl(novels));
+    }
 }

@@ -123,7 +123,7 @@ public final class EpubWriter {
                 escape(manuscript.title()),
                 creators,
                 manuscript.closedOn(),
-                escape(manuscript.readLine() + " " + manuscript.pieces().size() + "명이 쓴 독후감"),
+                escape(manuscript.description()),
                 manuscript.closedOn(),
                 manifest,
                 spine);
@@ -148,12 +148,12 @@ public final class EpubWriter {
                   <section class="title-page" epub:type="titlepage">
                     <h1>%s</h1>
                     <p class="source">%s</p>
-                    <p class="count">%d명이 쓴 독후감</p>
+                    <p class="count">%s</p>
                   </section>
                 """.formatted(
                 escape(manuscript.title()),
                 escape(manuscript.readLine()),
-                manuscript.pieces().size()));
+                escape(manuscript.countLine())));
     }
 
     private static String coverXhtml(Manuscript manuscript) {
@@ -267,12 +267,12 @@ public final class EpubWriter {
                     <ul class="authors">
                 %s    </ul>
                     <p>%s 엮음</p>
-                    <p class="note">이 책은 %s 쓴 독후감을 모은 것입니다. 본문의 인용은 원서에서 가져왔으며, 원서의 저작권은 저작권자에게 있습니다. 각 독후감의 저작권은 쓴 사람에게 있습니다.</p>
+                    <p class="note">%s</p>
                   </section>
                 """.formatted(
                 names,
                 manuscript.closedOn().format(KOREAN_DATE),
-                escape(manuscript.readLine())));
+                escape(manuscript.colophonNote())));
     }
 
     private static String xhtml(String title, String body) {

@@ -3,6 +3,7 @@ package com.iq.anthology.book;
 import com.iq.anthology.anthology.Anthology;
 import com.iq.anthology.essay.Essay;
 import com.iq.anthology.essay.Shelf;
+import com.iq.anthology.novel.Novel;
 import com.iq.anthology.support.DomainException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -38,6 +39,26 @@ public final class ManuscriptFactory {
         return new Manuscript(identifierOf(anthology), anthology.title(), anthology.citation(),
                 anthology.readLine(), anthology.introduction(), anthology.closedAt().toLocalDate(), pieces,
                 anthology.prompts(), anthology.appendix(), talks);
+    }
+
+    /**
+     * 둘이 번갈아 쓴 소설을 한 권으로. 대목을 이어 붙여 한 편으로 싣고, 지은이 쪽에 두 사람을 적는다.
+     *
+     * @param authors 쓴 순서대로 두 사람의 이름
+     */
+    public static Manuscript novel(Novel novel, String code, List<String> authors) {
+        if (!novel.isFinished()) {
+            throw DomainException.rule("완결한 소설만 책으로 받을 수 있어요.");
+        }
+        String together = String.join(" · ", authors);
+        UUID uuid = UUID.nameUUIDFromBytes(("novel:" + code + ":" + novel.id()).getBytes(StandardCharsets.UTF_8));
+        Manuscript.Edition edition = new Manuscript.Edition(authors, novel.passages().size() + "대목을 주고받았습니다",
+                together + ", 둘이 번갈아 쓴 소설",
+                "이 책은 두 사람이 한 대목씩 번갈아 쓴 소설입니다. 저작권은 쓴 사람들에게 있습니다.");
+        return new Manuscript("urn:uuid:" + uuid, novel.title(), together, "둘이 번갈아 쓴 소설", null,
+                novel.finishedAt().toLocalDate(),
+                List.of(new Manuscript.Piece(1, novel.title(), together, null, novel.text())),
+                List.of(), null, List.of(), edition);
     }
 
     /** 같은 문집은 다시 내려받아도 같은 식별자를 갖는다. */

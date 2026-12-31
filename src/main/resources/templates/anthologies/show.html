@@ -188,6 +188,12 @@
         </th:block>
       </div>
 
+      <a class="paper novel-door" th:if="${view.isContributor()}"
+         th:href="@{/anthologies/{code}/novels(code=${a.code()})}">
+        <b>둘이 쓰는 소설</b>
+        <small>한 대목씩 번갈아 쓰면서 이야기를 이어 가요</small>
+      </a>
+
       <a class="paper tape room-door" th:if="${view.isContributor()}"
          th:href="@{/anthologies/{code}/room(code=${a.code()})}">
         <span class="room-faces" aria-hidden="true">
@@ -285,7 +291,7 @@
               </form>
               <form th:if="${!closed}" method="post"
                     th:action="@{/anthologies/{code}/contributors/{id}/remove(code=${a.code()}, id=${seat.id()})}"
-                    data-once th:attr="data-confirm=${seat.nickname()} + '님을 내보낼까요? 그 사람의 글과 답글도 함께 지워져요.'">
+                    data-once th:attr="data-confirm=${seat.nickname()} + '님을 내보낼까요? 그 사람의 글과 답글, 함께 쓰던 소설도 지워져요.'">
                 <button class="link-button danger" type="submit">내보내기</button>
               </form>
             </li>
