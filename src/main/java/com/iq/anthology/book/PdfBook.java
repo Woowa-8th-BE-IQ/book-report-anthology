@@ -211,7 +211,7 @@ public final class PdfBook {
 
     private static void frontMatter(Document document, Manuscript manuscript, Fonts fonts) {
         if (manuscript.hasIntroduction()) {
-            heading(document, "도서 소개", fonts);
+            heading(document, manuscript.introductionTitle(), fonts);
             body(document, manuscript.introduction(), fonts);
         }
         if (manuscript.hasPrompts()) {

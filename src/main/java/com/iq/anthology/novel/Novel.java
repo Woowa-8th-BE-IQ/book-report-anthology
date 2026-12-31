@@ -145,6 +145,23 @@ public class Novel {
         return !isFinished() && last().isWrittenBy(contributor.id());
     }
 
+    /**
+     * 이 사람이 뭔가 할 차례인가: 이어 쓸 차례이거나, 상대가 끝내자고 해서 답할 차례.
+     * 짝이 아직 없는 소설을 구경꾼이 이을 수 있는 것은 차례로 치지 않는다(쓰는 두 사람에게만 알린다).
+     */
+    public boolean awaits(Contributor contributor) {
+        if (isFinished() || !isWriter(contributor.id())) {
+            return false;
+        }
+        return !last().isWrittenBy(contributor.id())
+                || (endProposedBy != null && !endProposedBy.equals(contributor.id()));
+    }
+
+    /** 소설의 지금 모습을 한 줄로. 대목 수, 마지막 대목의 길이, 끝내자는 말, 완결 여부가 달라지면 달라진다. */
+    public String mark() {
+        return passages.size() + ":" + last().body().length() + ":" + endProposedBy + ":" + status;
+    }
+
     public boolean isWriter(Long contributorId) {
         return starterId.equals(contributorId) || Objects.equals(partnerId, contributorId);
     }

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('등장인물 · ' + ${novel.title()})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<section class="page-hero narrow" style="padding-bottom:0">
+  <a class="kicker" th:href="@{/anthologies/{code}/novels/{id}(code=${a.code()}, id=${novel.id()})}" th:text="'← ' + ${novel.title()}">← 소설</a>
+</section>
+
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="section" style="padding-top:28px">
+  <div class="narrow cast-page" th:with="base=@{/anthologies/{code}/novels/{id}/cast(code=${a.code()}, id=${novel.id()})}">
+    <div class="section-head">
+      <h1 class="section-title">등장인물</h1>
+      <span class="rule"></span>
+      <p class="lead">둘이 같은 인물을 보고 쓰는 수첩이에요. 인물을 만들고, 판 위에서 서로 이어 관계를 그려 보세요.</p>
+    </div>
+
+    <!-- ───────── 관계도 판 ───────── -->
+    <section class="paper cast-board-wrap" id="board">
+      <div class="cast-tools" th:if="${cast.editable() and !cast.empty()}">
+        <button type="button" class="btn small ghost" data-cast-connect aria-pressed="false" hidden>관계 잇기</button>
+        <span class="cast-hint" data-cast-hint>인물을 끌어 자리를 옮길 수 있어요.</span>
+      </div>
+      <p class="cast-blank" th:if="${cast.empty()}" th:text="${cast.editable()} ? '아직 인물이 없어요. 아래에서 첫 인물을 만들어 보세요.' : '아직 인물이 없어요.'">없음</p>
+
+      <div class="cast-board" th:unless="${cast.empty()}" data-cast-board
+           th:attr="data-editable=${cast.editable()}, data-move=${base} + '/characters/'">
+        <svg class="cast-lines" aria-hidden="true">
+          <defs>
+            <marker id="cast-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z"/>
+            </marker>
+          </defs>
+        </svg>
+        <button type="button" class="cast-node" th:each="person : ${cast.characters()}"
+                th:attr="data-id=${person.id()}, data-x=${person.x()}, data-y=${person.y()}"
+                th:style="|left:${person.x() * 100}%;top:${person.y() * 100}%|">
+          <b th:text="${person.name()}">이름</b>
+          <small th:if="${person.summary() != null}" th:text="${person.summary()}">한 줄 소개</small>
+        </button>
+        <span class="cast-edge" hidden th:each="line : ${cast.lines()}"
+              th:attr="data-from=${line.fromId()}, data-to=${line.toId()}, data-label=${line.label()}"></span>
+      </div>
+
+      <!-- 관계 잇기: 판에서 두 인물을 차례로 누르면 여기 채워진다. 스크립트 없이도 골라서 이을 수 있다 -->
+      <form class="cast-relate" id="relate" method="post" th:action="${base} + '/relations'" data-once
+            th:if="${cast.editable() and cast.characters().size() > 1}">
+        <select name="from" required aria-label="누가">
+          <option value="">누가</option>
+          <option th:each="person : ${cast.characters()}" th:value="${person.id()}" th:text="${person.name()}">가람</option>
+        </select>
+        <span aria-hidden="true">→</span>
+        <select name="to" required aria-label="누구를">
+          <option value="">누구를</option>
+          <option th:each="person : ${cast.characters()}" th:value="${person.id()}" th:text="${person.name()}">나래</option>
+        </select>
+        <input type="text" name="label" required th:maxlength="${limits.label}" placeholder="어떻게 여기나요? 예: 짝사랑, 믿지 않는다" aria-label="관계">
+        <button class="btn small" type="submit">잇기</button>
+      </form>
+      <p class="cast-note" th:if="${cast.editable() and cast.characters().size() > 1}">
+        관계에는 방향이 있어요. "가람 → 나래: 짝사랑"과 "나래 → 가람: 단골손님"처럼 서로 다르게 적을 수 있어요. 같은 방향에 다시 적으면 고쳐 써요.
+      </p>
+
+      <ul class="cast-relations" id="relations" th:unless="${cast.lines().isEmpty()}">
+        <li th:each="line : ${cast.lines()}">
+          <span><b th:text="${line.from()}">가람</b> → <b th:text="${line.to()}">나래</b></span>
+          <span class="cast-label" th:text="${line.label()}">짝사랑</span>
+          <form method="post" th:if="${cast.editable()}" data-once
+                th:action="${base} + '/relations/' + ${line.id()} + '/remove'">
+            <button class="link-button danger" type="submit">지우기</button>
+          </form>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ───────── 인물 카드 ───────── -->
+    <section class="cast-people">
+      <article class="paper cast-person" th:each="person : ${cast.characters()}" th:id="'person-' + ${person.id()}">
+        <header>
+          <h2 th:text="${person.name()}">이름</h2>
+          <p th:if="${person.summary() != null}" th:text="${person.summary()}">한 줄 소개</p>
+        </header>
+        <ul class="cast-traits" th:unless="${person.traits().isEmpty()}">
+          <li th:each="trait : ${person.traits()}" th:text="${trait}">다정한</li>
+        </ul>
+        <dl class="cast-motives">
+          <div th:if="${person.want() != null}"><dt>원하는 것</dt><dd th:text="${person.want()}">원함</dd></div>
+          <div th:if="${person.fear() != null}"><dt>두려워하는 것</dt><dd th:text="${person.fear()}">두려움</dd></div>
+          <div th:each="line : ${cast.linesFrom(person.id())}"><dt th:text="|${line.to()}에게|">나래에게</dt><dd th:text="${line.label()}">짝사랑</dd></div>
+        </dl>
+
+        <details class="cast-edit" th:if="${cast.editable()}">
+          <summary>고치기</summary>
+          <form method="post" th:action="${base} + '/characters/' + ${person.id()}" data-once>
+            <div class="field"><label th:for="'name-' + ${person.id()}">이름</label>
+              <input type="text" name="name" th:id="'name-' + ${person.id()}" th:value="${person.name()}" th:maxlength="${limits.name}" required></div>
+            <div class="field"><label th:for="'summary-' + ${person.id()}">한 줄 소개 <span class="hint">· 선택</span></label>
+              <input type="text" name="summary" th:id="'summary-' + ${person.id()}" th:value="${person.summary()}" th:maxlength="${limits.summary}"></div>
+            <div class="field"><label th:for="'traits-' + ${person.id()}">성격 키워드 <span class="hint" th:text="|· 쉼표로 나눠 ${limits.traits}개까지|">· 쉼표로</span></label>
+              <input type="text" name="traits" th:id="'traits-' + ${person.id()}" th:value="${person.traitsText()}"></div>
+            <div class="field"><label th:for="'want-' + ${person.id()}">원하는 것 <span class="hint">· 선택</span></label>
+              <input type="text" name="want" th:id="'want-' + ${person.id()}" th:value="${person.want()}" th:maxlength="${limits.motive}"></div>
+            <div class="field"><label th:for="'fear-' + ${person.id()}">두려워하는 것 <span class="hint">· 선택</span></label>
+              <input type="text" name="fear" th:id="'fear-' + ${person.id()}" th:value="${person.fear()}" th:maxlength="${limits.motive}"></div>
+            <button class="btn small" type="submit">저장</button>
+          </form>
+          <form method="post" th:action="${base} + '/characters/' + ${person.id()} + '/remove'" data-once
+                th:attr="data-confirm=|${person.name()} 인물을 지울까요? 이 인물에 이은 관계도 함께 지워져요.|">
+            <button class="link-button danger" type="submit">이 인물 지우기</button>
+          </form>
+        </details>
+      </article>
+    </section>
+
+    <!-- ───────── 인물 더하기 ───────── -->
+    <form class="paper tape cast-add" id="add" method="post" th:action="${base} + '/characters'" th:object="${person}" data-once
+          th:if="${cast.editable() and cast.roomForMore()}">
+      <h2>인물 더하기</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="add-name">이름</label>
+          <input id="add-name" type="text" th:field="*{name}" th:maxlength="${limits.name}" required placeholder="예: 우산 가게 주인">
+        </div>
+        <div class="field">
+          <label for="add-summary">한 줄 소개 <span class="hint">· 선택</span></label>
+          <input id="add-summary" type="text" th:field="*{summary}" th:maxlength="${limits.summary}" placeholder="예: 한 번도 우산을 판 적 없는 사람">
+        </div>
+      </div>
+      <div class="field">
+        <label for="add-traits">성격 키워드 <span class="hint" th:text="|· 쉼표로 나눠 ${limits.traits}개까지|">· 쉼표로</span></label>
+        <input id="add-traits" type="text" th:field="*{traits}" placeholder="예: 말수 적은, 손이 따뜻한, 고집 센">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="add-want">원하는 것 <span class="hint">· 선택</span></label>
+          <input id="add-want" type="text" th:field="*{want}" th:maxlength="${limits.motive}" placeholder="예: 빌려 간 우산이 돌아오는 것">
+        </div>
+        <div class="field">
+          <label for="add-fear">두려워하는 것 <span class="hint">· 선택</span></label>
+          <input id="add-fear" type="text" th:field="*{fear}" th:maxlength="${limits.motive}" placeholder="예: 비가 그치는 것">
+        </div>
+      </div>
+      <p class="cast-note">원하는 것과 두려워하는 것이 서로 부딪칠수록 인물이 살아나요. 이름만 적고 나중에 채워도 돼요.</p>
+      <button class="btn" type="submit">인물 더하기</button>
+    </form>
+    <p class="cast-note" th:if="${cast.editable() and !cast.roomForMore()}" th:text="|등장인물은 ${limits.people}명까지 둘 수 있어요.|">가득</p>
+    <p class="cast-note" th:if="${!cast.editable()}" th:text="${novel.finished()} ? '완결한 소설이라 인물 수첩은 고칠 수 없어요.' : '소설을 쓰는 두 사람만 고칠 수 있어요.'">읽기만</p>
+  </div>
+</main>
+
+<script th:src="@{/js/cast.js}" defer></script>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

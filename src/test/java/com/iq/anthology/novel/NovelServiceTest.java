@@ -34,7 +34,8 @@ class NovelServiceTest {
     void setUp() {
         anthologyService = new AnthologyService(new FakeAnthologyRepository(), new SequentialIdentifiers(),
                 new FakeActivityLog(), clock);
-        novelService = new NovelService(anthologyService, new FakeNovelRepository(), clock, published::add);
+        novelService = new NovelService(anthologyService, new FakeNovelRepository(),
+                new com.iq.anthology.fake.FakeCastRepository(), clock, published::add);
         leo = anthologyService.open("둘이서", "데미안", null, null, "레오", null);
         potato = anthologyService.join(leo.code(), "감자", null);
         cloud = anthologyService.join(leo.code(), "구름", null);
@@ -59,11 +60,11 @@ class NovelServiceTest {
                 .containsExactly("비가 오는 날이었다.", "문이 열렸다.", "손님이었다.");
         assertThat(published).hasSize(3);
         assertThat(published.get(0)).isEqualTo(
-                new NovelEvents.Started(leo.code(), novel.id(), "우산 가게", idOf(leo), idOf(potato)));
+                new NovelEvents.Started(leo.code(), novel.id(), "우산 가게", idOf(leo), idOf(potato), "1:11:null:WRITING"));
         assertThat(published.get(1)).isEqualTo(
-                new NovelEvents.Continued(leo.code(), novel.id(), "우산 가게", idOf(potato), idOf(leo)));
+                new NovelEvents.Continued(leo.code(), novel.id(), "우산 가게", idOf(potato), idOf(leo), "2:7:null:WRITING"));
         assertThat(published.get(2)).isEqualTo(
-                new NovelEvents.Continued(leo.code(), novel.id(), "우산 가게", idOf(leo), idOf(potato)));
+                new NovelEvents.Continued(leo.code(), novel.id(), "우산 가게", idOf(leo), idOf(potato), "3:6:null:WRITING"));
     }
 
     @Test
@@ -140,5 +141,65 @@ class NovelServiceTest {
                 .containsExactly(theirs.id());
         assertThatThrownBy(() -> novelService.read(leo.code(), leo.token(), mine.id()))
                 .extracting("type").isEqualTo(ErrorType.NOT_FOUND);
+    }
+
+    @Test
+    void 내가_할_차례인_소설만_골라_준다() {
+        Novel mine = novelService.start(leo.code(), leo.token(), "우산 가게", idOf(potato), "비가 오는 날이었다.");
+        novelService.start(leo.code(), leo.token(), "짝 없는 이야기", null, "눈이 오는 날이었다.");
+        Anthology anthology = anthologyService.get(leo.code());
+        var potatoInside = anthology.findByToken(potato.token()).orElseThrow();
+        var leoInside = anthology.findByToken(leo.token()).orElseThrow();
+        var cloudInside = anthology.findByToken(cloud.token()).orElseThrow();
+
+        // 감자가 이을 차례. 짝이 없는 소설은 누구의 차례로도 치지 않는다
+        assertThat(novelService.awaiting(anthology, potatoInside)).extracting(Novel::id).containsExactly(mine.id());
+        assertThat(novelService.awaiting(anthology, leoInside)).isEmpty();
+        assertThat(novelService.awaiting(anthology, cloudInside)).isEmpty();
+
+        // 감자가 잇고 끝내자고 하면, 레오는 이어 쓸 차례이자 답할 차례다
+        novelService.write(leo.code(), potato.token(), mine.id(), "문이 열렸다.");
+        novelService.write(leo.code(), leo.token(), mine.id(), "손님이었다.");
+        novelService.proposeEnd(leo.code(), leo.token(), mine.id());
+        assertThat(novelService.awaiting(anthology, potatoInside)).hasSize(1);
+        assertThat(novelService.awaiting(anthology, leoInside)).isEmpty();
+
+        // 완결하면 아무의 차례도 아니다
+        novelService.proposeEnd(leo.code(), potato.token(), mine.id());
+        assertThat(novelService.awaiting(anthology, potatoInside)).isEmpty();
+    }
+
+    @Test
+    void 인물_수첩을_고친_것이_모두_저장된다() {
+        Novel novel = novelService.start(leo.code(), leo.token(), "우산 가게", idOf(potato), "비가 오는 날이었다.");
+
+        Character owner = novelService.addCharacter(leo.code(), leo.token(), novel.id(), "주인", "우산을 판 적 없는 사람",
+                "말수 적은, 고집 센", "우산이 돌아오는 것", null);
+        Character guest = novelService.addCharacter(leo.code(), potato.token(), novel.id(), "손님", null, null, null, null);
+        novelService.describeCharacter(leo.code(), potato.token(), novel.id(), guest.id(), "손님", "우산을 들고 온 사람",
+                null, null, "문전박대");
+        novelService.moveCharacter(leo.code(), leo.token(), novel.id(), owner.id(), 0.2, 0.7);
+        novelService.relate(leo.code(), leo.token(), novel.id(), owner.id(), guest.id(), "기다렸다");
+        novelService.relate(leo.code(), potato.token(), novel.id(), owner.id(), guest.id(), "용서했다");
+        novelService.relate(leo.code(), potato.token(), novel.id(), guest.id(), owner.id(), "미안하다");
+
+        Cast cast = novelService.cast(leo.code(), cloud.token(), novel.id()).cast(); // 구경꾼도 본다
+        assertThat(cast.characters()).extracting(Character::name).containsExactly("주인", "손님");
+        assertThat(cast.character(owner.id()).traits()).containsExactly("말수 적은", "고집 센");
+        assertThat(cast.character(owner.id()).x()).isEqualTo(0.2);
+        assertThat(cast.character(guest.id()).summary()).isEqualTo("우산을 들고 온 사람");
+        assertThat(cast.character(guest.id()).fear()).isEqualTo("문전박대");
+        assertThat(cast.relations()).extracting(Relation::label).containsExactly("용서했다", "미안하다");
+        // 처음 둔 자리는 겹치지 않는다
+        assertThat(cast.character(guest.id()).x()).isNotEqualTo(0.5);
+
+        // 구경꾼은 고치지 못하고, 인물을 지우면 관계도 함께 사라진다
+        assertThatThrownBy(() -> novelService.addCharacter(leo.code(), cloud.token(), novel.id(), "끼어든 사람", null,
+                null, null, null)).extracting("type").isEqualTo(ErrorType.FORBIDDEN);
+        novelService.unrelate(leo.code(), leo.token(), novel.id(), cast.relations().getFirst().id());
+        novelService.removeCharacter(leo.code(), leo.token(), novel.id(), guest.id());
+        Cast after = novelService.cast(leo.code(), leo.token(), novel.id()).cast();
+        assertThat(after.characters()).extracting(Character::name).containsExactly("주인");
+        assertThat(after.relations()).isEmpty();
     }
 }

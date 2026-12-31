@@ -19,9 +19,11 @@ public class NovelService {
     private final NovelRepository novels;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final CastRepository casts;
 
-    public NovelService(AnthologyService anthologyService, NovelRepository novels, Clock clock,
+    public NovelService(AnthologyService anthologyService, NovelRepository novels, CastRepository casts, Clock clock,
                         ApplicationEventPublisher events) {
+        this.casts = casts;
         this.anthologyService = anthologyService;
         this.novels = novels;
         this.clock = clock;
@@ -35,7 +37,8 @@ public class NovelService {
         Contributor me = AnthologyService.requireContributor(anthology, token);
         Contributor partner = partnerId == null ? null : anthology.contributorById(partnerId);
         Novel novel = novels.save(Novel.begin(anthology.id(), title, me, partner, firstPassage, now()));
-        events.publishEvent(new NovelEvents.Started(code, novel.id(), novel.title(), me.id(), novel.partnerId()));
+        events.publishEvent(new NovelEvents.Started(code, novel.id(), novel.title(), me.id(), novel.partnerId(),
+                novel.mark()));
         return novel;
     }
 
@@ -44,6 +47,12 @@ public class NovelService {
         Anthology anthology = anthologyService.get(code);
         Contributor me = AnthologyService.requireContributor(anthology, token);
         return new Shelf(anthology, me, novels.findByAnthologyId(anthology.id()));
+    }
+
+    /** 이 사람이 뭔가 할 차례인 소설들(이어 쓰기, 끝낼지 답하기). 펫을 켰을 때와 문집 화면에서 알린다. */
+    @Transactional(readOnly = true)
+    public List<Novel> awaiting(Anthology anthology, Contributor me) {
+        return novels.findByAnthologyId(anthology.id()).stream().filter(novel -> novel.awaits(me)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +71,7 @@ public class NovelService {
         novels.addPassage(novel.id(), passage);
         novels.updateState(novel); // 짝이 정해졌을 수 있고, 끝내자는 말은 물린다
         events.publishEvent(new NovelEvents.Continued(code, novel.id(), novel.title(), me.id(),
-                novel.nextWriterId().orElse(null)));
+                novel.nextWriterId().orElse(null), novel.mark()));
         return passage;
     }
 
@@ -89,7 +98,7 @@ public class NovelService {
         Long other = me.id().equals(novel.starterId()) ? novel.partnerId() : novel.starterId();
         events.publishEvent(finished
                 ? new NovelEvents.Finished(code, novel.id(), novel.title(), me.id(), other)
-                : new NovelEvents.EndProposed(code, novel.id(), novel.title(), me.id(), other));
+                : new NovelEvents.EndProposed(code, novel.id(), novel.title(), me.id(), other, novel.mark()));
         return finished;
     }
 
@@ -101,6 +110,75 @@ public class NovelService {
         Novel novel = locked(anthology, novelId);
         novel.keepWriting(me);
         novels.updateState(novel);
+    }
+
+    // ───────── 인물 수첩 ─────────
+
+    /** 소설과 인물 수첩을 함께 읽는다. 문집 참여자면 누구나 본다. */
+    @Transactional(readOnly = true)
+    public Casting cast(String code, String token, Long novelId) {
+        Reading reading = read(code, token, novelId);
+        return new Casting(reading.anthology(), reading.me(), casts.find(reading.novel()));
+    }
+
+    @Transactional(readOnly = true)
+    public Cast castOf(Novel novel) {
+        return casts.find(novel);
+    }
+
+    @Transactional
+    public Character addCharacter(String code, String token, Long novelId, String name, String summary,
+                                  String traits, String want, String fear) {
+        Editing editing = editing(code, token, novelId);
+        // 새 인물은 판 가운데 둘레에 차례로 놓는다(겹치지 않게 황금각으로 돌린다). 그 뒤에는 끌어서 옮긴다
+        int count = editing.cast().characters().size();
+        double angle = Math.toRadians(count * 137.5 - 90);
+        double radius = count == 0 ? 0 : 0.3;
+        Character character = editing.cast().add(editing.me(), name, summary, traits, want, fear,
+                0.5 + Math.cos(angle) * radius, 0.5 + Math.sin(angle) * radius);
+        return casts.saveCharacter(novelId, character);
+    }
+
+    @Transactional
+    public void describeCharacter(String code, String token, Long novelId, Long characterId, String name,
+                                  String summary, String traits, String want, String fear) {
+        Editing editing = editing(code, token, novelId);
+        casts.updateCharacter(editing.cast().describe(editing.me(), characterId, name, summary, traits, want, fear));
+    }
+
+    @Transactional
+    public void moveCharacter(String code, String token, Long novelId, Long characterId, double x, double y) {
+        Editing editing = editing(code, token, novelId);
+        casts.updateCharacter(editing.cast().move(editing.me(), characterId, x, y));
+    }
+
+    @Transactional
+    public void removeCharacter(String code, String token, Long novelId, Long characterId) {
+        Editing editing = editing(code, token, novelId);
+        editing.cast().remove(editing.me(), characterId);
+        casts.deleteCharacter(characterId);
+    }
+
+    @Transactional
+    public Relation relate(String code, String token, Long novelId, Long fromId, Long toId, String label) {
+        Editing editing = editing(code, token, novelId);
+        return casts.saveRelation(novelId, editing.cast().relate(editing.me(), fromId, toId, label));
+    }
+
+    @Transactional
+    public void unrelate(String code, String token, Long novelId, Long relationId) {
+        Editing editing = editing(code, token, novelId);
+        casts.deleteRelation(editing.cast().unrelate(editing.me(), relationId).id());
+    }
+
+    /** 수첩을 고칠 때는 소설을 잠근다(둘이 동시에 같은 이름·같은 관계를 넣지 않게). */
+    private Editing editing(String code, String token, Long novelId) {
+        Anthology anthology = anthologyService.get(code);
+        Contributor me = AnthologyService.requireContributor(anthology, token);
+        return new Editing(me, casts.find(locked(anthology, novelId)));
+    }
+
+    private record Editing(Contributor me, Cast cast) {
     }
 
     /** 문집에서 나가거나 내보내진 사람이 쓰던 소설을 지운다(함께 쓴 글이라 반쪽만 남기지 않는다). */
@@ -129,5 +207,12 @@ public class NovelService {
     }
 
     public record Reading(Anthology anthology, Contributor me, Novel novel) {
+    }
+
+    public record Casting(Anthology anthology, Contributor me, Cast cast) {
+
+        public Novel novel() {
+            return cast.novel();
+        }
     }
 }

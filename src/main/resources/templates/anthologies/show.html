@@ -190,7 +190,7 @@
 
       <a class="paper novel-door" th:if="${view.isContributor()}"
          th:href="@{/anthologies/{code}/novels(code=${a.code()})}">
-        <b>둘이 쓰는 소설</b>
+        <b>둘이 쓰는 소설 <em class="novel-turns" th:if="${novelTurns != null and novelTurns > 0}" th:text="|내 차례 ${novelTurns}편|">내 차례 1편</em></b>
         <small>한 대목씩 번갈아 쓰면서 이야기를 이어 가요</small>
       </a>
 

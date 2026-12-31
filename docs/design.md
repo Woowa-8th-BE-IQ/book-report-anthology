@@ -129,6 +129,10 @@ room_bookmark(message_id, contributor_id, created_at, PK(message_id, contributor
 | POST | `/anthologies/{code}/novels/{id}/passages` | 한 대목 잇기 |
 | POST | `/anthologies/{code}/novels/{id}/passages/{pid}` | 방금 쓴 대목 고치기 |
 | POST | `/anthologies/{code}/novels/{id}/end` · `/keep` | 끝내자고 하기(둘 다 하면 완결) · 더 쓰기 |
+| GET | `/anthologies/{code}/novels/{id}/cast` | 인물 수첩: 관계도 판, 인물 카드 |
+| POST | `/anthologies/{code}/novels/{id}/cast/characters` · `/{cid}` · `/{cid}/remove` | 인물 더하기·고치기·지우기 |
+| POST | `/anthologies/{code}/novels/{id}/cast/characters/{cid}/position` | 판에서 끌어 옮긴 자리 저장(JSON) |
+| POST | `/anthologies/{code}/novels/{id}/cast/relations` · `/{rid}/remove` | 관계 잇기(같은 방향이면 고쳐 쓰기)·지우기 |
 | GET | `/anthologies/{code}/novels/{id}/state` | 화면이 가끔 묻는 지금 모습(JSON) |
 | GET | `/anthologies/{code}/novels/{id}/novel.epub` · `.pdf` | 완결한 소설을 책으로 |
 | GET | `/avatars/v4/{slug}.svg` | 꼬깃단 그림 (오래 캐시, 그림을 고치면 판을 올림). 예전 `v3` 주소도 열린다 |
@@ -239,8 +243,19 @@ OpenPDF로 A5(148×210mm) PDF를 만든다. 부크크, 교보문고 바로출판
 - 완결(`FINISHED`)은 되돌리지 않는다. 완결한 소설은 문집 참여자가 EPUB·PDF로 받는다. 대목을 이어 붙인 한 편으로 싣고 지은이 쪽에 두 사람을 적는다(`Manuscript.Edition`).
 - 동시성: 잇기·고치기·끝내기는 소설 행을 `FOR UPDATE`로 잠그고, 대목 순서는 `(novel_id, passage_order)` 유일 제약으로 지킨다.
 - 알림: 시작·잇기·끝내자는 말·완결을 `NovelEvents`로 내고 `RoomNews`가 방·펫에 "news"로 보낸다(다음에 쓸 사람에게). 화면은 15초마다 `/state`를 물어 달라졌으면 다시 그린다(쓰는 중이면 알림만).
+- 차례 알림(kind `turn`)은 누를 때까지 남는다. 소식은 저장하지 않으므로, 방에 들어오거나 펫을 켤 때 내 차례인 소설을 다시 알린다(`RoomNews.remindTurns`). 같은 차례는 `dismissKey`(소설·대목 수·끝내자는 말)로 가려 한 번 닫으면 다시 띄우지 않고, 다시 연결해도 겹쳐 띄우지 않는다. 문집 화면에도 "내 차례 N편"이 보인다.
 - 쓰던 사람이 문집에서 나가거나 내보내지면 그 사람이 쓰던 소설은 통째로 지운다(함께 쓴 글이라 반쪽만 남기지 않는다).
 - 문집의 마감 여부와는 상관없이 쓸 수 있다.
+
+#### 인물 수첩 (`Cast`: `novel_character`, `novel_relation`)
+
+둘이 같은 인물을 보고 쓰게 하는 공유 수첩. 소설을 쓰는 두 사람만 고치고, 다른 참여자는 본다. 완결하면 고치지 않는다.
+
+- 인물(`Character`): 이름만 꼭 적는다. 한 줄 소개, 성격 키워드(쉼표로 5개까지), 원하는 것, 두려워하는 것은 선택. 소설에 12명까지, 이름은 겹치지 않는다.
+- 관계(`Relation`)는 방향이 있다. "A → B: 짝사랑"과 "B → A: 단골손님"은 따로다. 같은 방향에 다시 적으면 고쳐 쓴다. 인물을 지우면 닿은 관계도 지운다.
+- 관계도 판: 인물 카드를 끌어 옮기고(자리는 판에 대한 0~1 비율로 저장), '관계 잇기'를 켠 뒤 두 인물을 차례로 눌러 아래 칸에 관계를 적는다. 선은 화면이 그린다(양방향이면 서로 비켜 휜다). 스크립트 없이도 고르는 칸만으로 이을 수 있다.
+- 소설 화면의 쓰는 칸 위에 인물 요약이 접혀 있다.
+- 책 앞의 "등장인물" 쪽에는 이름·한 줄 소개·성격만 싣는다. 원하는 것·두려워하는 것·관계는 싣지 않는다(읽기 전에 속을 알려 주지 않는다).
 
 ### 꼬깃 서고
 

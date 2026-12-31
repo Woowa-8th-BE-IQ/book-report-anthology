@@ -42,9 +42,12 @@ public class AnthologyController extends FormSupport {
     private final BookService bookService;
     private final RoomService roomService;
     private final ContributorCookies cookies;
+    private final com.iq.anthology.novel.NovelService novelService;
 
     public AnthologyController(AnthologyService anthologyService, EssayService essayService, BookService bookService,
-                               RoomService roomService, ContributorCookies cookies) {
+                               RoomService roomService, ContributorCookies cookies,
+                               com.iq.anthology.novel.NovelService novelService) {
+        this.novelService = novelService;
         this.roomService = roomService;
         this.anthologyService = anthologyService;
         this.essayService = essayService;
@@ -117,6 +120,7 @@ public class AnthologyController extends FormSupport {
         if (me != null) {
             model.addAttribute("personalUrl", absolute("/me/" + me.token()));
             model.addAttribute("roomOnline", roomService.onlineCount(anthology));
+            model.addAttribute("novelTurns", novelService.awaiting(anthology, me).size());
         }
         if (view.isEditor()) {
             model.addAttribute("funnel", essayService.funnel(shelf));

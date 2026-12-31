@@ -168,7 +168,7 @@ public final class EpubWriter {
         StringBuilder body = new StringBuilder();
         body.append("  <section class=\"introduction\" epub:type=\"preface\">\n");
         if (manuscript.hasIntroduction()) {
-            body.append("    <h1>도서 소개</h1>\n");
+            body.append("    <h1>").append(escape(manuscript.introductionTitle())).append("</h1>\n");
             for (String paragraph : paragraphs(manuscript.introduction())) {
                 body.append("    <p>").append(escape(paragraph)).append("</p>\n");
             }
@@ -182,7 +182,7 @@ public final class EpubWriter {
             body.append("    </ol>\n");
         }
         body.append("  </section>\n");
-        return xhtml("도서 소개", body.toString());
+        return xhtml(manuscript.introductionTitle(), body.toString());
     }
 
     /** 모임방에서 책갈피를 받은 말을 날짜별 대화로. */

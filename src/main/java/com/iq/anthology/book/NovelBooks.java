@@ -42,9 +42,9 @@ public class NovelBooks {
         return manuscriptOf(novelService.read(code, token, novelId));
     }
 
-    private static Manuscript manuscriptOf(Reading reading) {
+    private Manuscript manuscriptOf(Reading reading) {
         return ManuscriptFactory.novel(reading.novel(), reading.anthology().code(),
-                authorsOf(reading.anthology(), reading.novel()));
+                authorsOf(reading.anthology(), reading.novel()), novelService.castOf(reading.novel()));
     }
 
     /** 시작한 사람, 짝 순서로. */
