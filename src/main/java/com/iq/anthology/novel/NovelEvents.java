@@ -10,15 +10,15 @@ public final class NovelEvents {
     }
 
     /** 누가 새 소설을 시작했다. partnerId는 정한 짝(없을 수 있다). */
-    public record Started(String code, Long novelId, String title, Long writerId, Long partnerId) {
+    public record Started(String code, Long novelId, String title, Long writerId, Long partnerId, String mark) {
     }
 
     /** 누가 한 대목을 이었다. nextId는 다음에 쓸 사람. */
-    public record Continued(String code, Long novelId, String title, Long writerId, Long nextId) {
+    public record Continued(String code, Long novelId, String title, Long writerId, Long nextId, String mark) {
     }
 
     /** 누가 여기서 끝내자고 했다. otherId는 답할 사람. */
-    public record EndProposed(String code, Long novelId, String title, Long writerId, Long otherId) {
+    public record EndProposed(String code, Long novelId, String title, Long writerId, Long otherId, String mark) {
     }
 
     /** 둘이 동의해 완결했다. writerId는 마지막에 동의한 사람. */

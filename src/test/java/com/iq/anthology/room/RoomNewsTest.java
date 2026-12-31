@@ -29,7 +29,13 @@ class RoomNewsTest {
         Clock clock = Clock.fixed(Instant.parse(instant), SEOUL);
         EssayService essays = new EssayService(anthologyService, anthologies, new FakeEssayRepository(),
                 new FakeReplyRepository(), new FakeActivityLog(), clock, event -> { });
-        return new RoomNews(new RoomHub(), anthologyService, essays, new FakeRoomMessageRepository(), clock);
+        return new RoomNews(new RoomHub(), anthologyService, essays, new FakeRoomMessageRepository(), clock,
+                novels(anthologyService, clock));
+    }
+
+    private static com.iq.anthology.novel.NovelService novels(AnthologyService anthologyService, Clock clock) {
+        return new com.iq.anthology.novel.NovelService(anthologyService, new com.iq.anthology.fake.FakeNovelRepository(),
+                clock, event -> { });
     }
 
     private record Setup(FakeAnthologyRepository anthologies, AnthologyService service, Admission editor,
@@ -81,7 +87,8 @@ class RoomNewsTest {
         EssayService essays = new EssayService(s.service(), s.anthologies(), new FakeEssayRepository(),
                 new FakeReplyRepository(), new FakeActivityLog(), clock, event -> { });
         essays.save(s.editor().code(), s.potato().token(), "제목", null, LONG_BODY, true);
-        RoomNews news = new RoomNews(new RoomHub(), s.service(), essays, new FakeRoomMessageRepository(), clock);
+        RoomNews news = new RoomNews(new RoomHub(), s.service(), essays, new FakeRoomMessageRepository(), clock,
+                novels(s.service(), clock));
 
         assertThat(news.nudge(s.anthology(), s.potatoInside())).isFalse();
     }

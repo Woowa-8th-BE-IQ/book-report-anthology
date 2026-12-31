@@ -661,7 +661,12 @@
     document.addEventListener('visibilitychange', markRead);
 
     // 문집 소식(누가 독후감을 냈다, 내 글에 답글, 마감)은 대화 사이에 한 줄로 끼운다. 저장하지 않는다.
+    const newsShown = new Set(); // 다시 연결하면 같은 차례 알림이 또 온다. 한 번만 적는다
     const appendNews = (news) => {
+      if (news.dismissKey) {
+        if (newsShown.has(news.dismissKey)) return;
+        newsShown.add(news.dismissKey);
+      }
       const stick = nearBottom();
       talk.querySelector('.talk-empty')?.remove();
       const line = document.createElement('li');
@@ -672,7 +677,7 @@
       if (news.link) {
         const link = document.createElement('a');
         link.href = news.link;
-        link.textContent = news.kind === 'due' ? '쓰러 가기' : news.kind === 'reply' ? '답글 보기' : '보러 가기';
+        link.textContent = news.kind === 'due' || news.kind === 'turn' ? '쓰러 가기' : news.kind === 'reply' ? '답글 보기' : '보러 가기';
         line.append(' ', link);
       }
       talk.insertBefore(line, end);

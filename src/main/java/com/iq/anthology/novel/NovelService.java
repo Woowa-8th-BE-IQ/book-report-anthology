@@ -35,7 +35,8 @@ public class NovelService {
         Contributor me = AnthologyService.requireContributor(anthology, token);
         Contributor partner = partnerId == null ? null : anthology.contributorById(partnerId);
         Novel novel = novels.save(Novel.begin(anthology.id(), title, me, partner, firstPassage, now()));
-        events.publishEvent(new NovelEvents.Started(code, novel.id(), novel.title(), me.id(), novel.partnerId()));
+        events.publishEvent(new NovelEvents.Started(code, novel.id(), novel.title(), me.id(), novel.partnerId(),
+                novel.mark()));
         return novel;
     }
 
@@ -44,6 +45,12 @@ public class NovelService {
         Anthology anthology = anthologyService.get(code);
         Contributor me = AnthologyService.requireContributor(anthology, token);
         return new Shelf(anthology, me, novels.findByAnthologyId(anthology.id()));
+    }
+
+    /** 이 사람이 뭔가 할 차례인 소설들(이어 쓰기, 끝낼지 답하기). 펫을 켰을 때와 문집 화면에서 알린다. */
+    @Transactional(readOnly = true)
+    public List<Novel> awaiting(Anthology anthology, Contributor me) {
+        return novels.findByAnthologyId(anthology.id()).stream().filter(novel -> novel.awaits(me)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +69,7 @@ public class NovelService {
         novels.addPassage(novel.id(), passage);
         novels.updateState(novel); // 짝이 정해졌을 수 있고, 끝내자는 말은 물린다
         events.publishEvent(new NovelEvents.Continued(code, novel.id(), novel.title(), me.id(),
-                novel.nextWriterId().orElse(null)));
+                novel.nextWriterId().orElse(null), novel.mark()));
         return passage;
     }
 
@@ -89,7 +96,7 @@ public class NovelService {
         Long other = me.id().equals(novel.starterId()) ? novel.partnerId() : novel.starterId();
         events.publishEvent(finished
                 ? new NovelEvents.Finished(code, novel.id(), novel.title(), me.id(), other)
-                : new NovelEvents.EndProposed(code, novel.id(), novel.title(), me.id(), other));
+                : new NovelEvents.EndProposed(code, novel.id(), novel.title(), me.id(), other, novel.mark()));
         return finished;
     }
 

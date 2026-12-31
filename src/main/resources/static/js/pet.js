@@ -735,10 +735,15 @@
 
   const showNews = (view, news, lineOnly = false) => {
     if (dismissed(news.dismissKey)) return false;
+    // 다시 연결하면 서버가 같은 차례 알림을 또 보낸다. 이미 떠 있으면 겹쳐 띄우지 않는다
+    if (news.dismissKey && [...bubbles.querySelectorAll('.pet-news')].some((each) => each.dataset.key === news.dismissKey)) return false;
+    if (news.dismissKey && view.newsKeys?.has(news.dismissKey)) return false;
+    if (news.dismissKey) (view.newsKeys = view.newsKeys || new Set()).add(news.dismissKey);
     logNews(view, news);
     if (lineOnly) return true;
     const bubble = document.createElement('div');
     bubble.className = `pet-bubble pet-news ${news.kind}`;
+    if (news.dismissKey) bubble.dataset.key = news.dismissKey;
     const template = news.actorId ? faceOf(view, news.actorId) : null;
     let mini;
     if (template) {
@@ -755,7 +760,7 @@
     text.textContent = news.text;
     const go = document.createElement('small');
     go.className = 'news-go';
-    go.textContent = news.kind === 'due' ? '쓰러 가기 ↗' : news.kind === 'reply' ? '답글 보기 ↗' : '보러 가기 ↗';
+    go.textContent = news.kind === 'due' || news.kind === 'turn' ? '쓰러 가기 ↗' : news.kind === 'reply' ? '답글 보기 ↗' : '보러 가기 ↗';
     body.append(title, text, go);
     const close = document.createElement('button');
     close.type = 'button';
@@ -771,8 +776,8 @@
     });
     bubbles.append(bubble);
     trimBubbles();
-    // 마감 재촉과 답글은 누를 때까지, 나머지는 30초 뒤 사라진다
-    if (news.kind !== 'due' && news.kind !== 'reply') fadeOut(bubble, 30000);
+    // 마감 재촉·답글·소설의 내 차례는 누를 때까지, 나머지는 30초 뒤 사라진다
+    if (news.kind !== 'due' && news.kind !== 'reply' && news.kind !== 'turn') fadeOut(bubble, 30000);
     return true;
   };
   // 대화에도 한 줄 남긴다(저장하지 않는 알림 줄)

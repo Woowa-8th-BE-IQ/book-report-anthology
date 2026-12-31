@@ -159,8 +159,7 @@ public class NovelController extends FormSupport {
 
     /** 소설의 지금 모습을 한 줄로. 대목 수, 마지막 대목의 길이, 끝내자는 말, 완결 여부가 달라지면 달라진다. */
     static String mark(Novel novel) {
-        return novel.passages().size() + ":" + novel.last().body().length() + ":" + novel.endProposedBy() + ":"
-                + novel.status();
+        return novel.mark();
     }
 
     @GetMapping("/anthologies/{code}/novels/{novelId}/novel.epub")

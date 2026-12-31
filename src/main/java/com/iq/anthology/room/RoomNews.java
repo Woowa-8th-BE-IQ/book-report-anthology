@@ -6,7 +6,9 @@ import com.iq.anthology.anthology.Contributor;
 import com.iq.anthology.essay.EssayEvents;
 import com.iq.anthology.essay.EssayService;
 import com.iq.anthology.essay.Shelf;
+import com.iq.anthology.novel.Novel;
 import com.iq.anthology.novel.NovelEvents;
+import com.iq.anthology.novel.NovelService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -44,8 +46,11 @@ public class RoomNews {
     private final Map<Long, String> codes = new ConcurrentHashMap<>();
     private final RoomMessageRepository messages;
 
+    private final NovelService novelService;
+
     public RoomNews(RoomHub hub, AnthologyService anthologyService, EssayService essayService,
-                    RoomMessageRepository messages, Clock clock) {
+                    RoomMessageRepository messages, Clock clock, NovelService novelService) {
+        this.novelService = novelService;
         this.hub = hub;
         this.messages = messages;
         this.anthologyService = anthologyService;
@@ -112,9 +117,8 @@ public class RoomNews {
         safely(() -> {
             Anthology anthology = anthologyService.get(event.code());
             contributor(anthology, event.writerId()).ifPresent(writer -> {
-                Map<String, Object> news = news("novel", writer.id(),
-                        writer.nickname() + "님이 소설을 시작했어요", "「" + event.title() + "」 다음 대목을 이어 주세요.",
-                        novelPage(event.code(), event.novelId()));
+                Map<String, Object> news = turn(writer.id(), writer.nickname() + "님이 소설을 시작했어요",
+                        "「" + event.title() + "」 다음 대목을 이어 주세요.", event.code(), event.novelId(), event.mark());
                 if (event.partnerId() != null) {
                     hub.sendTo(anthology.id(), event.partnerId(), "news", news);
                 } else {
@@ -132,9 +136,9 @@ public class RoomNews {
         safely(() -> {
             Anthology anthology = anthologyService.get(event.code());
             contributor(anthology, event.writerId()).ifPresent(writer ->
-                    hub.sendTo(anthology.id(), event.nextId(), "news", news("novel", writer.id(),
+                    hub.sendTo(anthology.id(), event.nextId(), "news", turn(writer.id(),
                             writer.nickname() + "님이 소설을 이었어요", "「" + event.title() + "」 이제 내 차례예요.",
-                            novelPage(event.code(), event.novelId()))));
+                            event.code(), event.novelId(), event.mark())));
         });
     }
 
@@ -143,9 +147,9 @@ public class RoomNews {
         safely(() -> {
             Anthology anthology = anthologyService.get(event.code());
             contributor(anthology, event.writerId()).ifPresent(writer ->
-                    hub.sendTo(anthology.id(), event.otherId(), "news", news("novel", writer.id(),
+                    hub.sendTo(anthology.id(), event.otherId(), "news", turn(writer.id(),
                             writer.nickname() + "님이 여기서 끝내자고 해요", "「" + event.title() + "」 끝낼지, 더 쓸지 답해 주세요.",
-                            novelPage(event.code(), event.novelId()))));
+                            event.code(), event.novelId(), event.mark())));
         });
     }
 
@@ -156,6 +160,30 @@ public class RoomNews {
             hub.broadcast(anthology.id(), "news", news("novel", event.writerId(), "소설이 완결됐어요",
                     "「" + event.title() + "」 책으로 내려받을 수 있어요.", novelPage(event.code(), event.novelId())));
         });
+    }
+
+    /**
+     * 방에 들어오면(펫을 켜면) 내 차례인 소설을 다시 알린다. 꺼져 있던 동안 온 차례 알림은 저장되지 않아 놓치기 때문이다.
+     * 같은 차례는 한 번 보고 닫으면(dismissKey) 다시 띄우지 않는다.
+     */
+    void remindTurns(Anthology anthology, Contributor me) {
+        for (Novel novel : novelService.awaiting(anthology, me)) {
+            Long otherId = me.id().equals(novel.starterId()) ? novel.partnerId() : novel.starterId();
+            String other = contributor(anthology, otherId).map(Contributor::nickname).orElse("상대");
+            boolean asked = novel.endProposedBy() != null;
+            hub.sendTo(anthology.id(), me.id(), "news", turn(otherId,
+                    asked ? other + "님이 여기서 끝내자고 해요" : "소설을 이어 쓸 차례예요",
+                    "「" + novel.title() + "」 " + (asked ? "끝낼지, 더 쓸지 답해 주세요." : other + "님이 기다리고 있어요."),
+                    anthology.code(), novel.id(), novel.mark()));
+        }
+    }
+
+    /** 차례 알림. 누를 때까지 남고, 같은 차례(mark)는 닫으면 다시 띄우지 않는다. */
+    private static Map<String, Object> turn(Long actorId, String title, String text, String code, Long novelId,
+                                            String mark) {
+        Map<String, Object> news = news("turn", actorId, title, text, novelPage(code, novelId));
+        news.put("dismissKey", "novel:" + code + ":" + novelId + ":" + mark);
+        return news;
     }
 
     private java.util.List<Long> others(Anthology anthology, Long exceptId) {
@@ -170,6 +198,7 @@ public class RoomNews {
     void greet(Anthology anthology, Contributor me) {
         codes.put(anthology.id(), anthology.code());
         safely(() -> nudge(anthology, me));
+        safely(() -> remindTurns(anthology, me));
     }
 
     /** 켜져 있는 펫에도 하루 한 번 마감을 알린다. */
@@ -238,7 +267,7 @@ public class RoomNews {
         return points.length <= SNIPPET_MAX ? flat : new String(points, 0, SNIPPET_MAX) + "…";
     }
 
-    /** kind: submitted·reply·closed·due·novel. actorId가 있으면 그 사람 얼굴을 띄운다. link는 누르면 열 화면. */
+    /** kind: submitted·reply·closed·due·novel·turn(소설의 내 차례). actorId가 있으면 그 사람 얼굴을 띄운다. link는 누르면 열 화면. */
     static Map<String, Object> news(String kind, Long actorId, String title, String text, String link) {
         Map<String, Object> news = new LinkedHashMap<>();
         news.put("kind", kind);
