@@ -17,21 +17,47 @@
                 data-mark=${novel.mark()},
                 data-draft-key='ab-novel-' + ${a.code()} + '-' + ${novel.id()},
                 data-watch=${!novel.finished()}, data-just-wrote=${justWrote != null}">
-    <article class="paper tape reading novel">
-      <p class="byline">
-        <span th:text="${novel.authors()}">가람 × 나래</span>
-        <span class="meta" th:text="|· ${novel.passageCount()}대목 · ${novel.letters()}자|">· 3대목 · 420자</span>
-      </p>
-      <h1 th:text="${novel.title()}">제목</h1>
+    <!-- 원고: 제목 아래로 줄글이 이어지고, 내 차례면 그 끝에서 바로 이어 쓴다 -->
+    <article class="paper tape reading novel manuscript" data-typing-sound="typewriter" data-typing-sound-default="on">
+      <header class="ms-head">
+        <h1 th:text="${novel.title()}">제목</h1>
+        <p class="byline">
+          <span th:text="${novel.authors()}">가람 × 나래</span>
+          <span class="meta" th:text="|· ${novel.passageCount()}대목 · ${novel.letters()}자|">· 3대목 · 420자</span>
+        </p>
+      </header>
 
-      <section class="novel-part" th:each="part, stat : ${novel.parts()}"
-               th:classappend="|side-${part.side()}${part.mine() ? ' mine' : ''}|"
-               th:id="${stat.last} ? 'latest'">
-        <span class="novel-who" th:text="${part.writer()}">가람</span>
-        <div class="body" th:text="${part.body()}">본문</div>
-      </section>
+      <div class="ms-body">
+        <section class="novel-part" th:each="part, stat : ${novel.parts()}"
+                 th:classappend="|side-${part.side()}${part.mine() ? ' mine' : ''}|"
+                 th:id="${stat.last} ? 'latest'">
+          <span class="novel-who" th:text="${part.writer()}">가람</span>
+          <div class="body" th:text="${part.body()}">본문</div>
+        </section>
 
-      <p class="novel-fin" th:if="${novel.finished()}">끝</p>
+        <!-- 내 차례: 원고 끝에서 바로 이어 쓴다 -->
+        <form class="ms-write" id="write" th:if="${novel.myTurn()}" method="post" data-once
+              th:action="@{/anthologies/{code}/novels/{id}/passages(code=${a.code()}, id=${novel.id()})}">
+          <p class="ms-cue" th:text="${novel.writer()} ? '내 차례' : '이어 쓰기'">내 차례</p>
+          <p class="hint" th:if="${!novel.writer() and novel.partnerOpen()}">아직 짝이 정해지지 않았어요. 이어 쓰면 이 소설의 짝이 돼요.</p>
+          <label class="visually-hidden" for="passage">다음 대목</label>
+          <textarea id="passage" class="ms-input" name="body" rows="4" th:maxlength="${bodyMax * 2}" required
+                    data-novel-draft autocomplete="off" autocapitalize="off" spellcheck="false"
+                    placeholder="앞 대목을 받아, 다음 문장을 이어 주세요."
+                    data-count="passage-count" th:attr="data-max=${bodyMax}" th:text="${draft != null} ? ${draft.getBody()}"></textarea>
+          <div class="ms-tools">
+            <button type="button" class="sound-toggle" data-typing-sound-toggle aria-pressed="false" hidden
+                    title="글쇠를 누를 때 타자기 소리를 내요"><span aria-hidden="true">⌨</span> <span class="label">타자 소리 꺼짐</span></button>
+            <button type="button" class="sound-toggle" data-writing-room aria-pressed="false" hidden
+                    title="원고만 남기고 나머지를 치워요. Esc로 나와요">집필 모드</button>
+            <span class="counter" id="passage-count"></span>
+            <button class="btn small" type="submit" title="⌘/Ctrl + Enter">이어 쓰고 차례 넘기기</button>
+          </div>
+        </form>
+
+        <p class="novel-fin" th:if="${novel.finished()}">끝</p>
+      </div>
+      <p class="ms-folio" aria-hidden="true" th:text="|— ${novel.passageCount()} —|">— 3 —</p>
     </article>
 
     <!-- ───────── 완결: 책으로 받기 ───────── -->
@@ -51,7 +77,7 @@
     </section>
 
     <!-- ───────── 쓰는 중 ───────── -->
-    <section class="paper novel-desk" id="write" th:unless="${novel.finished()}">
+    <section class="paper novel-desk" th:unless="${novel.finished()}">
 
       <!-- 등장인물 요약: 쓰면서 설정을 확인한다. 고치기와 관계도는 인물 수첩에서 -->
       <details class="novel-cast" th:unless="${cast.empty()}">
@@ -96,20 +122,11 @@
         </form>
       </div>
 
-      <!-- 내 차례: 이어 쓰기 -->
-      <form class="novel-write" th:if="${novel.myTurn()}" method="post" data-once
-            th:action="@{/anthologies/{code}/novels/{id}/passages(code=${a.code()}, id=${novel.id()})}">
+      <!-- 내 차례: 쓰는 칸은 위 원고 끝에 있다 -->
+      <div class="novel-wait" th:if="${novel.myTurn()}">
         <h2 th:text="${novel.writer()} ? '내 차례예요' : '이어 써 볼까요?'">내 차례예요</h2>
-        <p class="hint" th:if="${!novel.writer() and novel.partnerOpen()}">아직 짝이 정해지지 않았어요. 이어 쓰면 이 소설의 짝이 돼요.</p>
-        <div class="field">
-          <label class="visually-hidden" for="passage">다음 대목</label>
-          <textarea id="passage" name="body" rows="8" th:maxlength="${bodyMax * 2}" required data-novel-draft
-                    placeholder="앞 대목을 받아 이야기를 이어 주세요."
-                    data-count="passage-count" th:attr="data-max=${bodyMax}" th:text="${draft != null} ? ${draft.getBody()}"></textarea>
-          <span class="counter" id="passage-count"></span>
-        </div>
-        <button class="btn btn-wide" type="submit">이어 쓰고 차례 넘기기</button>
-      </form>
+        <p>위 원고의 끝에서 바로 이어 쓰면 돼요. 쓰던 글은 이 브라우저에 남아 있어요.</p>
+      </div>
 
       <!-- 상대 차례: 기다리기, 방금 쓴 대목 고치기 -->
       <div class="novel-wait" th:if="${!novel.myTurn() and novel.writer()}">
@@ -118,7 +135,7 @@
         <p th:if="${novel.waitingFor() == null}">문집의 다른 사람이 이어 쓰면 그 사람이 짝이 돼요. 초대 링크를 보내 보세요.</p>
         <details class="novel-revise" th:if="${novel.canRevise()}">
           <summary>방금 쓴 대목 고치기</summary>
-          <form method="post" data-once
+          <form method="post" data-once data-typing-sound="typewriter"
                 th:action="@{/anthologies/{code}/novels/{id}/passages/{pid}(code=${a.code()}, id=${novel.id()}, pid=${novel.last().id()})}">
             <div class="field">
               <label class="visually-hidden" for="revise">방금 쓴 대목</label>

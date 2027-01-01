@@ -33,7 +33,7 @@
       </li>
     </ul>
 
-    <form class="paper tape novel-start" id="start" method="post" th:action="@{/anthologies/{code}/novels(code=${a.code()})}"
+    <form class="paper tape novel-start" id="start" data-typing-sound="typewriter" data-typing-sound-default="on" method="post" th:action="@{/anthologies/{code}/novels(code=${a.code()})}"
           th:object="${form}" data-once>
       <h2>새 소설 시작하기</h2>
       <div class="field">

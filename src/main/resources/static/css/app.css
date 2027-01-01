@@ -1472,3 +1472,47 @@ figure.quote .underline { position: absolute; inset: auto 18px -7px 18px; width:
 .novel-cast li b { font-family: var(--serif); font-size: 15px; }
 .novel-cast li em { font-style: normal; color: var(--accent); font-weight: 600; }
 .novel-cast .cast-open { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+
+/* ───────── 소설 원고: 줄글이 이어지고 그 끝에서 바로 쓴다 ─────────
+   줄 높이(--ms-line)를 하나로 맞춰, 옅은 밑줄 위에 글이 얹히게 한다. 읽는 글과 쓰는 글이 같은 글꼴·같은 줄이다. */
+.manuscript { --ms-line: 36px; padding-top: 56px; }
+.manuscript .ms-head { text-align: center; margin-bottom: calc(var(--ms-line) * 1.5); }
+.manuscript .ms-head h1 { margin: 0 0 10px; }
+.manuscript .ms-head .byline { margin: 0; }
+.manuscript .ms-body { background-image: linear-gradient(to bottom, transparent calc(var(--ms-line) - 1px), color-mix(in srgb, var(--line) 55%, transparent) calc(var(--ms-line) - 1px)); background-size: 100% var(--ms-line); }
+.manuscript .novel-part { margin: 0 0 var(--ms-line); padding-left: 0; border-left: 0; }
+.manuscript .novel-part .body { font-size: 17px; line-height: var(--ms-line); }
+/* 누가 썼는지는 왼쪽 여백에 작게. 줄을 차지하지 않는다 */
+.manuscript .novel-who { position: absolute; right: calc(100% + 14px); top: 0; margin: 0; line-height: var(--ms-line); white-space: nowrap; font-size: 11px; opacity: .75; }
+.manuscript .novel-part.side-a .novel-who { color: var(--accent); }
+.manuscript .novel-part.side-b .novel-who { color: var(--mention, #2F6FD6); }
+.manuscript .novel-part::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; }
+.manuscript .novel-part.side-a::before { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.manuscript .novel-part.side-b::before { background: color-mix(in srgb, var(--mention, #2F6FD6) 40%, transparent); }
+.manuscript .novel-fin { margin: var(--ms-line) 0 0; line-height: var(--ms-line); }
+.ms-folio { margin: 28px 0 0; text-align: center; font-family: var(--serif); font-size: 13px; letter-spacing: .2em; color: var(--muted); }
+
+/* 이어 쓰는 칸: 테두리도 바탕도 없이 원고의 다음 줄이 된다 */
+.ms-write { position: relative; margin: 0; }
+.ms-cue { position: absolute; right: calc(100% + 14px); top: 0; margin: 0; line-height: var(--ms-line); white-space: nowrap; font-family: var(--hand); font-size: 19px; color: var(--accent); }
+.ms-input { display: block; width: 100%; min-height: calc(var(--ms-line) * 4); margin: 0; padding: 0; border: 0; border-radius: 0; outline: none; resize: none; overflow: hidden; background: transparent; color: var(--ink); caret-color: var(--accent); font-family: var(--serif); font-size: 17px; line-height: var(--ms-line); }
+.ms-input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); font-style: italic; }
+.ms-input:focus { outline: none; box-shadow: none; }
+.ms-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; font-family: var(--sans); background: var(--card); }
+.ms-tools .counter { margin-left: auto; }
+.ms-write:focus-within .ms-cue { opacity: .55; }
+@media (max-width: 860px) {
+  /* 여백이 좁으면 이름표를 글 위로 올린다(줄 하나를 쓴다) */
+  .manuscript .novel-who, .ms-cue { position: static; display: block; }
+  .manuscript .novel-part::before { left: -10px; }
+}
+
+/* 집필 모드: 원고만 남기고 불을 낮춘다. 스탠드 불빛 아래 종이 한 장 */
+html.writing-room body { background: #17110c; }
+html.writing-room body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 70% 55% at 50% 18%, rgba(255, 214, 150, .16), transparent 70%); }
+html.writing-room .site-header, html.writing-room .page-hero, html.writing-room .site-footer, html.writing-room .novel-desk, html.writing-room .flash { display: none; }
+html.writing-room main.section { padding-top: 5vh; padding-bottom: 12vh; }
+html.writing-room .manuscript { box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .04); }
+html.writing-room .ms-tools { position: sticky; bottom: 0; }
+.ms-room-exit { display: none; }
+html.writing-room .ms-room-exit { display: inline-flex; position: fixed; top: 14px; right: 16px; z-index: 5; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 99px; background: rgba(0, 0, 0, .35); color: #e9dcc9; font: inherit; font-family: var(--sans); font-size: 12px; cursor: pointer; }
