@@ -96,6 +96,7 @@
                   data-bookmark=@{/anthologies/{code}/room/messages/(code=${tab.code()})},
                   data-bookmarks=@{/anthologies/{code}/room/bookmarks(code=${tab.code()})},
                   data-library=@{/me/{t}(t=${tab.token()}, to='library')},
+                  data-personal=@{/me/{t}(t=${tab.token()})},
                   data-more=${tab.lines().size() >= history},
                   data-unread=${room.unread()}, data-called=${room.calledWhileAway()},
                   data-me=${room.meId()}, data-critter=${tab.meCritter()}, data-original=${tab.originalCritter()}">
@@ -104,8 +105,11 @@
         <button type="button" class="pet-sound pet-music" data-pet="sound" aria-pressed="false" aria-label="배경음" title="배경음"><svg class="i"><use href="#i-headphones"/></svg></button>
         <button type="button" class="pet-sound" data-typing-sound-toggle aria-pressed="false" hidden aria-label="타자 소리"><svg class="i"><use href="#i-keys"/></svg></button>
         <a class="pet-open pet-library" th:href="@{/me/{t}(t=${tab.token()}, to='library')}" target="_blank" rel="noopener">꼬깃 서고 ↗</a>
-        <a class="pet-open" th:href="@{/anthologies/{code}/room(code=${tab.code()})}" target="_blank" rel="noopener">방 열기 ↗</a>
+        <a class="pet-open" th:href="@{/me/{t}(t=${tab.token()}, to='novels')}" target="_blank" rel="noopener">소설 ↗</a>
+        <a class="pet-open" th:href="@{/me/{t}(t=${tab.token()}, to='room')}" target="_blank" rel="noopener">방 ↗</a>
       </div>
+      <!-- 소설의 내 차례: 누르면 쓰는 화면이 바로 열린다(스크립트가 채운다) -->
+      <div class="pet-turns"></div>
       <ol class="pet-log">
         <li class="pet-more" hidden><button type="button" data-older>이전 대화 더 보기</button></li>
         <li class="pet-line" th:each="line : ${tab.lines()}"

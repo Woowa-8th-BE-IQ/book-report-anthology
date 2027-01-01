@@ -181,7 +181,7 @@ public class RoomNews {
     /** 차례 알림. 누를 때까지 남고, 같은 차례(mark)는 닫으면 다시 띄우지 않는다. */
     private static Map<String, Object> turn(Long actorId, String title, String text, String code, Long novelId,
                                             String mark) {
-        Map<String, Object> news = news("turn", actorId, title, text, novelPage(code, novelId));
+        Map<String, Object> news = news("turn", actorId, title, text, novelPage(code, novelId) + "#write");
         news.put("dismissKey", "novel:" + code + ":" + novelId + ":" + mark);
         return news;
     }

@@ -378,6 +378,15 @@ public class AnthologyController extends FormSupport {
         return Optional.ofNullable(cookies.read(request, anthology.code())).flatMap(anthology::findByToken);
     }
 
+    /** 화면 주소에 쓸 수 있는 글자만(쿼리·다른 사이트 주소가 끼지 않게). #은 화면 안의 자리. */
+    private static final java.util.regex.Pattern INSIDE = java.util.regex.Pattern.compile("[A-Za-z0-9/_.-]+(#[A-Za-z0-9_-]*)?");
+
+    /** to가 이 문집 안의 화면 주소인가. 다른 곳으로 보내는 통로가 되지 않게 이 문집 아래만 받는다. */
+    static boolean insideOf(Anthology anthology, String to) {
+        return to != null && to.startsWith("/anthologies/" + anthology.code() + "/") && !to.contains("//")
+                && !to.contains("..") && INSIDE.matcher(to).matches();
+    }
+
     private static boolean fromDesktopPet(HttpServletRequest request) {
         String agent = request.getHeader(HttpHeaders.USER_AGENT);
         return agent != null && agent.contains("Electron/");
@@ -386,6 +395,9 @@ public class AnthologyController extends FormSupport {
     private String enter(Anthology anthology, String token, String to, HttpServletRequest request,
                          HttpServletResponse response, RedirectAttributes redirect) {
         cookies.write(request, response, anthology.code(), token);
+        if (insideOf(anthology, to)) { // 펫에서 이 문집의 화면(소설, 답글 등)을 바로 열 때: 출입증을 심고 그 화면으로
+            return "redirect:" + to;
+        }
         if ("pet".equals(to)) {
             return "redirect:/pet?focus=" + anthology.code();
         }
