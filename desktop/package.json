@@ -1,7 +1,7 @@
 {
   "name": "book-report-pet",
   "productName": "BookReportPet",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "덕후감 모임방 아바타가 바탕화면에 떠서 새 말을 알려 주는 데스크톱 펫",
   "main": "src/main.js",
   "author": "Woowa-8th-BE-IQ",
@@ -41,7 +41,8 @@
       "icon": "build/icon.png",
       "extendInfo": {
         "LSUIElement": true,
-        "CFBundleDisplayName": "덕후감 펫",
+        "CFBundleDisplayName": "BookReportPet",
+        "LSHasLocalizedDisplayName": true,
         "CFBundleName": "BookReportPet"
       },
       "hardenedRuntime": false,
@@ -61,7 +62,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "덕후감 펫"
+      "shortcutName": "덕후감"
     },
     "afterPack": "build/after-pack.js"
   }
