@@ -19,6 +19,8 @@
       draft.dispatchEvent(new Event('input', { bubbles: true })); // 글자 수를 다시 센다
     }
     draft.addEventListener('input', () => store.set(key, draft.value));
+    // 알림의 '쓰러 가기'로 왔으면(#write) 바로 쓸 수 있게 칸에 들어가 있는다
+    if (window.location.hash === '#write') draft.focus({ preventScroll: false });
   }
 
   if (root.dataset.watch !== 'true') return;

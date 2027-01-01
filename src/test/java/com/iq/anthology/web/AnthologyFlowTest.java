@@ -1005,4 +1005,36 @@ class AnthologyFlowTest {
         assertThat(mvc.perform(get(novel + "/novel.pdf").cookie(leo)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray()).isNotEmpty();
     }
+
+    @Test
+    void 개인_링크로_문집_안의_화면에_바로_들어간다() throws Exception {
+        MvcResult opened = mvc.perform(post("/anthologies")
+                        .param("title", "바로 가기").param("bookTitle", "데미안").param("nickname", "레오"))
+                .andReturn();
+        String location = opened.getResponse().getRedirectedUrl();
+        String code = location.substring(location.lastIndexOf('/') + 1);
+        Cookie leo = opened.getResponse().getCookie("ab_" + code);
+        var redirected = org.springframework.test.web.servlet.result.MockMvcResultMatchers.class;
+
+        // 펫의 '쓰러 가기': 출입증이 없는 브라우저에서도 출입증을 심고 그 화면으로 간다
+        MvcResult inside = mvc.perform(get("/me/{token}", leo.getValue()).param("to", "/anthologies/" + code + "/novels/3#write"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .redirectedUrl("/anthologies/" + code + "/novels/3#write"))
+                .andReturn();
+        assertThat(inside.getResponse().getCookie("ab_" + code).getValue()).isEqualTo(leo.getValue());
+
+        // 이 문집 밖의 주소, 다른 사이트로 새는 주소, 쿼리가 붙은 주소는 받지 않고 문집 화면으로 보낸다
+        for (String outside : java.util.List.of("/anthologies/other123/novels/1", "//evil.example/anthologies/" + code + "/x",
+                "/anthologies/" + code + "/../../admin", "/anthologies/" + code + "//evil.example",
+                "/anthologies/" + code + "/novels?next=https://evil.example", "https://evil.example/")) {
+            mvc.perform(get("/me/{token}", leo.getValue()).param("to", outside))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                            .redirectedUrl("/anthologies/" + code));
+        }
+
+        // 펫 화면의 링크들은 개인 링크를 거친다
+        String pet = mvc.perform(get("/pet").cookie(leo)).andReturn().getResponse().getContentAsString();
+        assertThat(pet).contains("data-personal=\"/me/" + leo.getValue() + "\"", "to=novels", "to=room", "pet-turns");
+        assertThat(redirected).isNotNull();
+    }
 }

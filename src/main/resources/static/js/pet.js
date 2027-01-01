@@ -739,7 +739,7 @@
     if (news.dismissKey && [...bubbles.querySelectorAll('.pet-news')].some((each) => each.dataset.key === news.dismissKey)) return false;
     if (news.dismissKey && view.newsKeys?.has(news.dismissKey)) return false;
     if (news.dismissKey) (view.newsKeys = view.newsKeys || new Set()).add(news.dismissKey);
-    logNews(view, news);
+    if (news.kind === 'turn') showTurn(view, news); else logNews(view, news);
     if (lineOnly) return true;
     const bubble = document.createElement('div');
     bubble.className = `pet-bubble pet-news ${news.kind}`;
@@ -760,7 +760,7 @@
     text.textContent = news.text;
     const go = document.createElement('small');
     go.className = 'news-go';
-    go.textContent = news.kind === 'due' || news.kind === 'turn' ? '쓰러 가기 ↗' : news.kind === 'reply' ? '답글 보기 ↗' : '보러 가기 ↗';
+    go.textContent = goLabel(news);
     body.append(title, text, go);
     const close = document.createElement('button');
     close.type = 'button';
@@ -770,9 +770,10 @@
     close.addEventListener('click', (event) => { event.stopPropagation(); dismiss(news.dismissKey); bubble.remove(); });
     bubble.append(mini, body, close);
     bubble.addEventListener('click', () => {
-      dismiss(news.dismissKey);
+      if (news.kind === 'turn') view.newsKeys?.delete(news.dismissKey); else dismiss(news.dismissKey);
       bubble.remove();
-      if (news.link) window.open(news.link, '_blank', 'noopener');
+      view.element.querySelectorAll('.pet-turn').forEach((each) => { if (news.kind === 'turn' && each.dataset.novel === (news.dismissKey || '').split(':').slice(0, 3).join(':')) each.remove(); });
+      openNews(view, news);
     });
     bubbles.append(bubble);
     trimBubbles();
@@ -781,12 +782,57 @@
     return true;
   };
   // 대화에도 한 줄 남긴다(저장하지 않는 알림 줄)
+  // 소식의 화면을 브라우저로 연다. 브라우저에는 이 문집의 출입증이 없을 수 있어(펫과 저장소가 따로다)
+  // 개인 링크를 거쳐 들어간다. 그러지 않으면 소설·답글 화면 대신 참여 화면으로 튕긴다.
+  const goLabel = (news) => (news.kind === 'due' || news.kind === 'turn' ? '쓰러 가기 ↗' : news.kind === 'reply' ? '답글 보기 ↗' : '보러 가기 ↗');
+  const openNews = (view, news) => {
+    if (!news.link) return;
+    const personal = view.element.dataset.personal;
+    const inside = news.link.startsWith(`/anthologies/${view.code}/`);
+    window.open(personal && inside ? `${personal}?to=${encodeURIComponent(news.link)}` : news.link, '_blank', 'noopener');
+  };
   const logNews = (view, news) => {
     const line = document.createElement('li');
     line.className = 'pet-line news';
-    line.textContent = `${news.title} · ${news.text}`;
+    const text = document.createElement('span');
+    text.textContent = `${news.title} · ${news.text}`;
+    line.append(text);
+    if (news.link) { // 대화창을 보고 있을 때도 그 자리에서 바로 갈 수 있게
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'news-go-line';
+      go.textContent = goLabel(news);
+      go.addEventListener('click', () => { dismiss(news.dismissKey); openNews(view, news); });
+      line.append(' ', go);
+    }
     view.log.append(line);
     if (view.code === selected) scrollLog(view);
+  };
+  // 소설의 내 차례는 대화창 위에 띠로 붙여 둔다. 대화가 흘러가도 남고, 누르면 쓰는 화면이 열린다.
+  const showTurn = (view, news) => {
+    const bar = view.element.querySelector('.pet-turns');
+    if (!bar) return;
+    const novel = (news.dismissKey || '').split(':').slice(0, 3).join(':'); // novel:문집:소설 — 같은 소설의 옛 차례는 갈아 끼운다
+    [...bar.children].forEach((each) => { if (each.dataset.novel === novel) each.remove(); });
+    const item = document.createElement('div');
+    item.className = 'pet-turn';
+    item.dataset.novel = novel;
+    const text = document.createElement('span');
+    text.textContent = news.text;
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'pet-turn-go';
+    go.textContent = '쓰러 가기 ↗';
+    // 쓰러 갔다가 안 쓰고 돌아올 수도 있다. 닫은 것으로 치지 않고, 아직 내 차례면 다음에 다시 알리게 둔다(✕만 닫은 것)
+    go.addEventListener('click', () => { view.newsKeys?.delete(news.dismissKey); item.remove(); openNews(view, news); });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'pet-turn-close';
+    close.setAttribute('aria-label', '닫기');
+    close.textContent = '✕';
+    close.addEventListener('click', () => { dismiss(news.dismissKey); item.remove(); });
+    item.append(text, go, close);
+    bar.append(item);
   };
 
   const receive = (view, message) => {
