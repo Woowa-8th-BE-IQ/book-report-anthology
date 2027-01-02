@@ -97,6 +97,10 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-view[hidden] { display: none; }
 .pet-sub { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .pet-sub small { font-size: 11px; color: var(--muted); }
+/* 좁은 창에서 글자가 세로로 꺾이지 않게: 줄이지 않고, 넘치면 링크 쪽만 옆으로 민다 */
+.pet-sub > * { flex: none; }
+.pet-here { display: inline-flex; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pet-dot { width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #4CAF6A; }
 .pet-open { font-size: 12px; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .pet-library { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: #3B2618; color: #FFE2A6; font-weight: 600; }
 .pet-library:hover { background: #4A2F20; }
@@ -250,7 +254,7 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 
 /* 타자 소리 단추(대화창 위 줄) */
 /* 꺼짐: 흐린 아이콘에 빗금. 켜짐: 주황 바탕에 흰 아이콘. 한눈에 구분되게 */
-.pet-sound { position: relative; display: grid; place-items: center; width: 28px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .15s, color .15s, opacity .15s; }
+.pet-sound { position: relative; display: grid; place-items: center; width: 26px; height: 24px; margin-left: auto; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .15s, color .15s, opacity .15s; }
 .pet-sound[hidden] { display: none; }
 .pet-sound + .pet-sound { margin-left: 0; }
 .sound-close { flex: none; border: 0; background: none; font-size: 14px; color: var(--muted); cursor: pointer; padding: 4px 6px; }
@@ -260,7 +264,8 @@ body { font-family: var(--sans); color: var(--ink); user-select: none; -webkit-u
 .pet-sound:hover { opacity: 1; color: var(--ink-soft); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .pet-sound[aria-pressed="true"] { opacity: 1; color: #fff; background: var(--accent); }
 .pet-sound[aria-pressed="true"]::after { display: none; }
-.pet-sub { gap: 8px; }
+.pet-sub { gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pet-sub::-webkit-scrollbar { display: none; }
 
 /* ───────── 배경음 ───────── */
 .pet-sounds { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1 1 auto; padding: 12px; overflow-y: auto; }

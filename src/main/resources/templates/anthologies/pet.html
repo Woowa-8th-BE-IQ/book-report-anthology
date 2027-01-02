@@ -101,7 +101,7 @@
                   data-unread=${room.unread()}, data-called=${room.calledWhileAway()},
                   data-me=${room.meId()}, data-critter=${tab.meCritter()}, data-original=${tab.originalCritter()}">
       <div class="pet-sub">
-        <small><span class="pet-online" th:text="${room.onlineCount()}">1</span>명 있어요</small>
+        <small class="pet-here" title="지금 모임방에 있는 사람"><i class="pet-dot" aria-hidden="true"></i><span class="pet-online" th:text="${room.onlineCount()}">1</span>명</small>
         <button type="button" class="pet-sound pet-music" data-pet="sound" aria-pressed="false" aria-label="배경음" title="배경음"><svg class="i"><use href="#i-headphones"/></svg></button>
         <button type="button" class="pet-sound" data-typing-sound-toggle aria-pressed="false" hidden aria-label="타자 소리"><svg class="i"><use href="#i-keys"/></svg></button>
         <a class="pet-open pet-library" th:href="@{/me/{t}(t=${tab.token()}, to='library')}" target="_blank" rel="noopener">꼬깃 서고 ↗</a>
